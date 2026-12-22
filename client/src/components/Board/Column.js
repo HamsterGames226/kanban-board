@@ -7,7 +7,7 @@ import CardContextMenu from './CardContextMenu';
 import MarkdownRenderer from './MarkdownRenderer';
 import {
   FiPlus, FiEdit2, FiTrash2, FiMoreHorizontal, FiMoreVertical,
-  FiDroplet, FiMaximize2, FiMinimize2, FiCopy
+  FiDroplet, FiMaximize2, FiMinimize2, FiCopy, FiInbox
 } from 'react-icons/fi';
 import { BsClock, BsChatDots, BsCheckSquare } from 'react-icons/bs';
 
@@ -199,7 +199,8 @@ function Column({
   }
 
   return (
-    <div className="column">
+    <div className="column" style={{ '--col-color': column.color || '#5865f2' }}>
+      <div className="column-accent-bar" style={{ background: column.color || '#5865f2' }} />
       {/* ===== ШАПКА СТОЛБЦА ===== */}
       <div className="column-header" {...dragHandleProps}>
         <div className="column-header-left">
@@ -295,6 +296,12 @@ function Column({
             {...provided.droppableProps}
           >
             <div className="column-cards-inner">
+              {cardCount === 0 && (
+                <div className="column-empty-state">
+                  <FiInbox size={20} className="column-empty-icon" />
+                  <span>{t('board.addCard')}</span>
+                </div>
+              )}
               {column.cards?.map((cardData, index) => {
                 const due = formatDueDate(cardData.dueDate);
                 const checkDone = cardData.checklist?.filter(c => c.completed).length || 0;

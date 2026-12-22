@@ -188,10 +188,16 @@ router.post('/:id/members', auth, async (req, res) => {
 });
 
 // Update member role (admin+)
-router.put('/:id/members/:userId', auth, async (req, res) => {
+const handleUpdateMemberRole = async (req, res) => {
   try {
     const roleCheck = await checkRole(req.user._id, req.params.id, 'admin');
     if (!roleCheck.allowed) return res.status(403).json({ message: roleCheck.message });
+
+    const { role } = req.body;
+    const allowedRoles = ['viewer', 'member', 'admin'];
+    if (!allowedRoles.includes(role)) {
+      return res.status(400).json({ message: 'Недопустимая роль' });
+    }
 
     const board = roleCheck.board;
     const member = board.members.find(m => m.user.toString() === req.params.userId);
@@ -199,7 +205,11 @@ router.put('/:id/members/:userId', auth, async (req, res) => {
 
     if (member.role === 'owner') return res.status(403).json({ message: 'Нельзя изменить роль владельца' });
 
-    member.role = req.body.role;
+    if (roleCheck.role === 'admin' && (member.role === 'admin' || role === 'admin')) {
+      return res.status(403).json({ message: 'Только владелец может управлять ролью администратора' });
+    }
+
+    member.role = role;
     await board.save();
 
     const populated = await Board.findById(board._id)
@@ -212,7 +222,10 @@ router.put('/:id/members/:userId', auth, async (req, res) => {
     console.error('Update member role error:', error);
     res.status(500).json({ message: 'Ошибка сервера' });
   }
-});
+};
+
+router.put('/:id/members/:userId', auth, handleUpdateMemberRole);
+router.put('/:id/members/:userId/role', auth, handleUpdateMemberRole);
 
 // Remove member from board (admin+)
 router.delete('/:id/members/:userId', auth, async (req, res) => {

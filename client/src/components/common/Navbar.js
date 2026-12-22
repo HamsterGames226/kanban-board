@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useTranslation } from '../../i18n';
 import { useHotkeys } from '../Hotkeys/HotkeyProvider';
 import { getAvatarUrl, getInitial, getAvatarColor } from '../../utils/avatar';
 import BrandLogo from './BrandLogo';
-import { FiLogOut, FiHome, FiChevronDown, FiSettings, FiHelpCircle, FiGlobe } from 'react-icons/fi';
+import { FiLogOut, FiHome, FiChevronDown, FiSettings, FiHelpCircle, FiGlobe, FiCheck } from 'react-icons/fi';
 import './Navbar.css';
 
 function Navbar() {
@@ -14,6 +14,28 @@ function Navbar() {
   const { setShowHelp } = useHotkeys();
   const navigate = useNavigate();
   const [showDropdown, setShowDropdown] = useState(false);
+  const [showLangMenu, setShowLangMenu] = useState(false);
+  const langRef = useRef(null);
+
+  useEffect(() => {
+    if (!showLangMenu) return;
+    const handleOutside = (e) => {
+      if (langRef.current && !langRef.current.contains(e.target)) {
+        setShowLangMenu(false);
+      }
+    };
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') setShowLangMenu(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('touchstart', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('touchstart', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [showLangMenu]);
 
   const handleLogout = () => { logout(); navigate('/login'); };
   const avatarUrl = getAvatarUrl(user);
@@ -35,27 +57,40 @@ function Navbar() {
         </Link>
       </div>
       <div className="navbar-right">
-        {/* Desktop language switcher */}
-        <div className="lang-switcher">
-          {availableLocales.map(l => (
-            <button key={l.code} className={`lang-btn ${locale === l.code ? 'active' : ''}`}
-              onClick={() => setLocale(l.code)} title={l.name}>
-              <span>{l.code.toUpperCase()}</span>
-            </button>
-          ))}
+        {/* Compact language dropdown for both desktop and mobile */}
+        <div className="lang-dropdown-wrap" ref={langRef}>
+          <button
+            type="button"
+            className={`lang-trigger ${showLangMenu ? 'open' : ''}`}
+            onClick={() => { setShowLangMenu(prev => !prev); setShowDropdown(false); }}
+            aria-label="Language"
+            aria-expanded={showLangMenu}
+          >
+            <FiGlobe size={14} />
+            <span className="lang-trigger-code">{locale.toUpperCase()}</span>
+            <FiChevronDown className={`lang-trigger-arrow ${showLangMenu ? 'open' : ''}`} />
+          </button>
+
+          {showLangMenu && (
+            <div className="lang-popover" role="menu">
+              {availableLocales.map(l => (
+                <button
+                  key={l.code}
+                  type="button"
+                  role="menuitem"
+                  className={`lang-popover-item ${locale === l.code ? 'active' : ''}`}
+                  onClick={() => { setLocale(l.code); setShowLangMenu(false); }}
+                >
+                  <span className="lang-popover-code">{l.code.toUpperCase()}</span>
+                  <span className="lang-popover-name">{l.name}</span>
+                  {locale === l.code && <FiCheck size={14} className="lang-popover-check" />}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
-        {/* Mobile compact language indicator (opens menu) */}
-        <button
-          className="mobile-lang-trigger"
-          onClick={() => setShowDropdown(prev => !prev)}
-          aria-label="Language"
-        >
-          <FiGlobe size={15} />
-          <span>{locale.toUpperCase()}</span>
-        </button>
-
-        <div className="user-menu" onClick={() => setShowDropdown(!showDropdown)}>
+        <div className="user-menu" onClick={() => { setShowDropdown(!showDropdown); setShowLangMenu(false); }}>
           {avatarUrl ? (
             <img src={avatarUrl} alt="" className="user-avatar-img" />
           ) : (
@@ -90,25 +125,6 @@ function Navbar() {
                   <FiHelpCircle /><span>{t('hotkeys.title')}</span>
                   <kbd className="dropdown-kbd">?</kbd>
                 </button>
-                <div className="dropdown-mobile-lang">
-                  <div className="dropdown-divider" />
-                  <div className="dropdown-lang-label">
-                    <FiGlobe size={13} />
-                    <span>{locale.toUpperCase()}</span>
-                  </div>
-                  <div className="dropdown-lang-grid">
-                    {availableLocales.map(l => (
-                      <button
-                        key={l.code}
-                        type="button"
-                        className={`dropdown-lang-btn ${locale === l.code ? 'active' : ''}`}
-                        onClick={() => { setLocale(l.code); setShowDropdown(false); }}
-                      >
-                        {l.code.toUpperCase()}
-                      </button>
-                    ))}
-                  </div>
-                </div>
                 <div className="dropdown-divider" />
                 <button className="dropdown-item danger" onClick={handleLogout}>
                   <FiLogOut /><span>{t('auth.logout')}</span>

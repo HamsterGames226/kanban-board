@@ -25,8 +25,13 @@ function MembersBar({ board, currentUser, onClose, onUpdate }) {
   };
 
   const changeRole = async (userId, newRole) => {
-    try { await api.put(`/boards/${board._id}/members/${userId}/role`, { role: newRole }); setRoleMenuFor(null); onUpdate(); }
-    catch (err) { alert(err.response?.data?.message || t('common.error')); }
+    try {
+      await api.put(`/boards/${board._id}/members/${userId}`, { role: newRole });
+      setRoleMenuFor(null);
+      onUpdate();
+    } catch (err) {
+      alert(err.response?.data?.message || t('common.error'));
+    }
   };
 
   const leaveBoard = async () => {
@@ -46,7 +51,7 @@ function MembersBar({ board, currentUser, onClose, onUpdate }) {
       && !(currentRole() === 'admin' && member.role === 'admin');
 
     return (
-      <div key={u?._id} className="member-item" style={{ opacity: isOnline ? 1 : 0.5 }}>
+      <div key={u?._id} className={`member-item ${isOnline ? 'online' : 'offline'}`}>
         {/* Кликабельный аватар */}
         <div className="member-avatar-clickable" onClick={() => setViewProfileId(u?._id)}>
           {renderAvatar(u, 32, 'member-avatar')}
