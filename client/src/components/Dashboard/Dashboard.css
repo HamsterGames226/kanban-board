@@ -373,6 +373,35 @@
   font-size: 14px;
 }
 
+.template-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.template-chip {
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--bg-tertiary);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.template-chip:hover {
+  color: var(--text-normal);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.template-chip.active {
+  background: var(--brand-500);
+  border-color: var(--brand-500);
+  color: #fff;
+}
+
 /* Media Queries */
 @media (max-width: 768px) {
   .dashboard {

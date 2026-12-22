@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from '../../i18n';
+import { useToast } from '../../context/ToastContext';
 import api from '../../utils/api';
 import { FiX, FiSave, FiPlus, FiTrash2, FiEdit2 } from 'react-icons/fi';
 
@@ -39,6 +40,7 @@ const LABEL_COLORS = [
 
 function BoardSettingsModal({ board, onClose, onUpdate }) {
   const { t } = useTranslation();
+  const { showToast, confirmDialog } = useToast();
 
   const [title, setTitle] = useState(board.title);
   const [description, setDescription] = useState(board.description || '');
@@ -110,10 +112,18 @@ function BoardSettingsModal({ board, onClose, onUpdate }) {
   };
 
   const removeLabel = async (labelId) => {
-    if (!window.confirm(t('common.delete') + '?')) return;
+    const ok = await confirmDialog({
+      title: t('common.delete'),
+      message: `${t('common.delete')}?`,
+      confirmText: t('common.delete'),
+      cancelText: t('common.cancel'),
+      danger: true
+    });
+    if (!ok) return;
     try {
       const res = await api.delete(`/boards/${board._id}/labels/${labelId}`);
       setSavedLabels(res.data.savedLabels);
+      showToast(t('common.success'), 'success');
       onUpdate();
     } catch (err) {
       showMsg(err.response?.data?.message || t('common.error'));

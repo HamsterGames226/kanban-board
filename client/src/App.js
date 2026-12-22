@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { SocketProvider } from './context/SocketContext';
+import { ToastProvider } from './context/ToastContext';
 import { I18nProvider } from './i18n';
 import { HotkeyProvider } from './components/Hotkeys/HotkeyProvider';
 import HotkeyHelp from './components/Hotkeys/HotkeyHelp';
@@ -30,7 +31,7 @@ function AppContent() {
         <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
         <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
         <Route path="/board/:id" element={
-          <ProtectedRoute><SocketProvider><Board /></SocketProvider></ProtectedRoute>
+          <ProtectedRoute><Board /></ProtectedRoute>
         } />
         <Route path="/" element={<Navigate to="/dashboard" />} />
       </Routes>
@@ -42,11 +43,15 @@ function AppContent() {
 function App() {
   return (
     <I18nProvider>
-      <AuthProvider>
-        <HotkeyProvider>
-          <AppContent />
-        </HotkeyProvider>
-      </AuthProvider>
+      <ToastProvider>
+        <AuthProvider>
+          <SocketProvider>
+            <HotkeyProvider>
+              <AppContent />
+            </HotkeyProvider>
+          </SocketProvider>
+        </AuthProvider>
+      </ToastProvider>
     </I18nProvider>
   );
 }

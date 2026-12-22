@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useTranslation } from '../../i18n';
+import { useToast } from '../../context/ToastContext';
 import { getAvatarUrl, getInitial, getAvatarColor } from '../../utils/avatar';
 import api from '../../utils/api';
 import { FiPlus, FiTrash2, FiUsers, FiClock, FiHash, FiArrowRight } from 'react-icons/fi';
@@ -11,15 +12,25 @@ import './Dashboard.css';
 function Dashboard() {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const { showToast, confirmDialog } = useToast();
   const navigate = useNavigate();
   const [boards, setBoards] = useState([]);
   const [showCreate, setShowCreate] = useState(false);
   const [showJoin, setShowJoin] = useState(false);
   const [newBoardTitle, setNewBoardTitle] = useState('');
   const [newBoardDesc, setNewBoardDesc] = useState('');
+  const [boardTemplate, setBoardTemplate] = useState('kanban');
   const [inviteCode, setInviteCode] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  const boardTemplates = [
+    { key: 'blank', label: t('templates.blank') },
+    { key: 'kanban', label: t('templates.kanban') },
+    { key: 'sprint', label: t('templates.sprint') },
+    { key: 'bugs', label: t('templates.bugs') },
+    { key: 'study', label: t('templates.study') },
+  ];
 
   const [showTutorial, setShowTutorial] = useState(() => {
     return !localStorage.getItem('tutorial_completed');
@@ -37,9 +48,14 @@ function Dashboard() {
     e.preventDefault();
     if (!newBoardTitle.trim()) return;
     try {
-      const res = await api.post('/boards', { title: newBoardTitle, description: newBoardDesc });
+      const res = await api.post('/boards', {
+        title: newBoardTitle,
+        description: newBoardDesc,
+        template: boardTemplate
+      });
       setBoards([res.data, ...boards]);
-      setNewBoardTitle(''); setNewBoardDesc(''); setShowCreate(false);
+      setNewBoardTitle(''); setNewBoardDesc(''); setBoardTemplate('kanban'); setShowCreate(false);
+      showToast(t('common.success'), 'success');
     } catch (err) { setError(err.response?.data?.message || t('dashboard.createError')); }
   };
 
@@ -58,10 +74,18 @@ function Dashboard() {
 
   const deleteBoard = async (boardId, e) => {
     e.stopPropagation();
-    if (!window.confirm(t('dashboard.deleteBoardConfirm'))) return;
+    const ok = await confirmDialog({
+      title: t('common.delete'),
+      message: t('dashboard.deleteBoardConfirm'),
+      confirmText: t('common.delete'),
+      cancelText: t('common.cancel'),
+      danger: true
+    });
+    if (!ok) return;
     try {
       await api.delete(`/boards/${boardId}`);
       setBoards(boards.filter(b => b._id !== boardId));
+      showToast(t('common.success'), 'success');
     } catch (err) { setError(err.response?.data?.message || t('dashboard.deleteError')); }
   };
 
@@ -133,6 +157,21 @@ function Dashboard() {
                 <div className="form-group">
                   <label>{t('dashboard.boardDescription')}</label>
                   <input type="text" value={newBoardDesc} onChange={e => setNewBoardDesc(e.target.value)} placeholder={t('dashboard.boardDescPlaceholder')} />
+                </div>
+                <div className="form-group">
+                  <label>{t('templates.title')}</label>
+                  <div className="template-chips">
+                    {boardTemplates.map(tpl => (
+                      <button
+                        key={tpl.key}
+                        type="button"
+                        className={`template-chip ${boardTemplate === tpl.key ? 'active' : ''}`}
+                        onClick={() => setBoardTemplate(tpl.key)}
+                      >
+                        {tpl.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 <div className="modal-actions">
                   <button type="button" className="btn-secondary" onClick={() => setShowCreate(false)}>{t('common.cancel')}</button>

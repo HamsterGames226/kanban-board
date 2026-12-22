@@ -1,14 +1,51 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Droppable, Draggable } from '@hello-pangea/dnd';
 import { useTranslation } from '../../i18n';
+import { useToast } from '../../context/ToastContext';
 import { renderAvatar } from '../../utils/avatar';
+import { getFileUrl } from '../../utils/attachments';
 import api from '../../utils/api';
 import CardContextMenu from './CardContextMenu';
-import MarkdownRenderer from './MarkdownRenderer';
 import {
   FiPlus, FiEdit2, FiTrash2, FiMoreHorizontal, FiMoreVertical,
-  FiDroplet, FiMaximize2, FiMinimize2, FiCopy, FiInbox
+  FiDroplet, FiMaximize2, FiMinimize2, FiCopy, FiInbox,
+  FiPaperclip, FiChevronLeft, FiChevronRight, FiLayers
 } from 'react-icons/fi';
+
+const CARD_TEMPLATES = [
+  {
+    key: 'bug',
+    label: 'Баг',
+    title: 'Баг: ',
+    priority: 'high',
+    checklist: [
+      { text: 'Воспроизвести ошибку', completed: false },
+      { text: 'Найти причину', completed: false },
+      { text: 'Исправить и проверить', completed: false }
+    ]
+  },
+  {
+    key: 'feature',
+    label: 'Фича',
+    title: 'Фича: ',
+    priority: 'medium',
+    checklist: [
+      { text: 'Спроектировать UI/логику', completed: false },
+      { text: 'Реализовать', completed: false },
+      { text: 'Протестировать на телефоне', completed: false }
+    ]
+  },
+  {
+    key: 'meeting',
+    label: 'Встреча',
+    title: 'Встреча: ',
+    priority: 'low',
+    checklist: [
+      { text: 'Подготовить повестку', completed: false },
+      { text: 'Зафиксировать итоги', completed: false }
+    ]
+  }
+];
 import { BsClock, BsChatDots, BsCheckSquare } from 'react-icons/bs';
 
 const COLUMN_COLORS = [
@@ -22,9 +59,12 @@ function Column({
   forceAddCard, onCancelQuickAdd
 }) {
   const { t } = useTranslation();
+  const { showToast, confirmDialog } = useToast();
   const [addingCard, setAddingCard] = useState(false);
   const [newCardTitle, setNewCardTitle] = useState('');
   const [newCardPriority, setNewCardPriority] = useState('none');
+  const [newCardChecklist, setNewCardChecklist] = useState([]);
+  const [showTemplates, setShowTemplates] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editTitle, setEditTitle] = useState(column.title);
   const [contextMenu, setContextMenu] = useState(null);
@@ -87,7 +127,17 @@ function Column({
     setAddingCard(false);
     setNewCardTitle('');
     setNewCardPriority('none');
+    setNewCardChecklist([]);
+    setShowTemplates(false);
     if (onCancelQuickAdd) onCancelQuickAdd();
+  };
+
+  const applyTemplate = (tpl) => {
+    setNewCardTitle(tpl.title);
+    setNewCardPriority(tpl.priority);
+    setNewCardChecklist(tpl.checklist);
+    setShowTemplates(false);
+    setTimeout(() => addCardRef.current?.focus(), 20);
   };
 
   const addCard = async () => {
@@ -97,12 +147,36 @@ function Column({
         title: newCardTitle,
         columnId: column._id,
         boardId,
-        priority: newCardPriority
+        priority: newCardPriority,
+        checklist: newCardChecklist
       });
       setNewCardTitle('');
       setNewCardPriority('none');
-      // Не закрываем форму — можно добавлять подряд
-    } catch (err) { console.error(err); }
+      setNewCardChecklist([]);
+      setShowTemplates(false);
+    } catch (err) {
+      showToast(err.response?.data?.message || t('common.error'), 'error');
+    }
+  };
+
+  const colIndex = allColumns ? allColumns.findIndex(c => c._id === column._id) : -1;
+  const prevCol = colIndex > 0 ? allColumns[colIndex - 1] : null;
+  const nextCol = colIndex >= 0 && colIndex < (allColumns?.length || 0) - 1 ? allColumns[colIndex + 1] : null;
+
+  const quickMoveCard = async (e, cardData, targetCol) => {
+    e.stopPropagation();
+    if (!canEdit || !targetCol) return;
+    try {
+      await api.put(`/cards/${cardData._id}/move`, {
+        sourceColumnId: column._id,
+        destColumnId: targetCol._id,
+        newOrder: targetCol.cards?.length || 0
+      });
+      showToast(`→ ${targetCol.title}`, 'success', 1800);
+      if (onUpdate) onUpdate();
+    } catch (err) {
+      showToast(err.response?.data?.message || t('common.error'), 'error');
+    }
   };
 
   const updateColumn = async () => {
@@ -123,9 +197,20 @@ function Column({
 
   const deleteColumn = async () => {
     if (!canDeleteColumn) return;
-    if (!window.confirm(t('board.deleteColumnConfirm', { name: column.title }))) return;
-    try { await api.delete(`/columns/${column._id}`); }
-    catch (err) { alert(err.response?.data?.message || t('common.error')); }
+    const ok = await confirmDialog({
+      title: t('column.delete'),
+      message: t('board.deleteColumnConfirm', { name: column.title }),
+      confirmText: t('common.delete'),
+      cancelText: t('common.cancel'),
+      danger: true
+    });
+    if (!ok) return;
+    try {
+      await api.delete(`/columns/${column._id}`);
+      showToast(t('common.success'), 'success');
+    } catch (err) {
+      showToast(err.response?.data?.message || t('common.error'), 'error');
+    }
   };
 
   const duplicateColumn = async () => {
@@ -322,6 +407,17 @@ function Column({
                       >
                         <div className={`card-priority-bar ${cardData.priority}`} />
 
+                        {cardData.coverImage && (
+                          <div className="card-cover-img-wrap">
+                            <img
+                              src={getFileUrl(cardData.coverImage)}
+                              alt=""
+                              className="card-cover-img"
+                              loading="lazy"
+                            />
+                          </div>
+                        )}
+
                         {cardData.labels?.length > 0 && (
                           <div className="card-labels">
                             {cardData.labels.map((labelId, i) => {
@@ -369,6 +465,11 @@ function Column({
                                 <BsChatDots size={12} />{cardData.comments.length}
                               </span>
                             )}
+                            {cardData.attachments?.length > 0 && (
+                              <span className="card-meta-item">
+                                <FiPaperclip size={11} />{cardData.attachments.length}
+                              </span>
+                            )}
                             {checkTotal > 0 && (
                               <span className={`card-meta-item ${checkDone === checkTotal ? 'check-done' : ''}`}>
                                 <BsCheckSquare size={11} />{checkDone}/{checkTotal}
@@ -376,20 +477,48 @@ function Column({
                             )}
                           </div>
 
-                          {cardData.assignees?.length > 0 && (
-                            <div className="card-assignees">
-                              {cardData.assignees.slice(0, 3).map(a => (
-                                <React.Fragment key={a._id}>
-                                  {renderAvatar(a, 22, 'card-assignee-avatar')}
-                                </React.Fragment>
-                              ))}
-                              {cardData.assignees.length > 3 && (
-                                <div className="card-assignee-avatar card-assignee-more">
-                                  +{cardData.assignees.length - 3}
-                                </div>
-                              )}
-                            </div>
-                          )}
+                          <div className="card-footer-right">
+                            {canEdit && (prevCol || nextCol) && (
+                              <div className="card-quick-move">
+                                {prevCol && (
+                                  <button
+                                    type="button"
+                                    className="card-quick-move-btn"
+                                    onClick={(e) => quickMoveCard(e, cardData, prevCol)}
+                                    title={`← ${prevCol.title}`}
+                                    aria-label={`Move to ${prevCol.title}`}
+                                  >
+                                    <FiChevronLeft size={13} />
+                                  </button>
+                                )}
+                                {nextCol && (
+                                  <button
+                                    type="button"
+                                    className="card-quick-move-btn"
+                                    onClick={(e) => quickMoveCard(e, cardData, nextCol)}
+                                    title={`→ ${nextCol.title}`}
+                                    aria-label={`Move to ${nextCol.title}`}
+                                  >
+                                    <FiChevronRight size={13} />
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                            {cardData.assignees?.length > 0 && (
+                              <div className="card-assignees">
+                                {cardData.assignees.slice(0, 3).map(a => (
+                                  <React.Fragment key={a._id}>
+                                    {renderAvatar(a, 22, 'card-assignee-avatar')}
+                                  </React.Fragment>
+                                ))}
+                                {cardData.assignees.length > 3 && (
+                                  <div className="card-assignee-avatar card-assignee-more">
+                                    +{cardData.assignees.length - 3}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </div>
                     )}
@@ -420,11 +549,26 @@ function Column({
                   if (e.key === 'Escape') cancelAddCard();
                 }}
               />
+              {showTemplates && (
+                <div className="add-card-templates">
+                  {CARD_TEMPLATES.map(tpl => (
+                    <button
+                      key={tpl.key}
+                      type="button"
+                      className="add-card-tpl-chip"
+                      onClick={() => applyTemplate(tpl)}
+                    >
+                      {tpl.label}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="add-card-options">
                 <div className="add-card-priority-picker">
                   {['none', 'low', 'medium', 'high', 'critical'].map(p => (
                     <button
                       key={p}
+                      type="button"
                       className={`priority-dot-btn ${newCardPriority === p ? 'active' : ''}`}
                       onClick={() => setNewCardPriority(p)}
                       title={t(`card.priorities.${p}`)}
@@ -432,6 +576,14 @@ function Column({
                       <div className={`priority-dot-color ${p}`} />
                     </button>
                   ))}
+                  <button
+                    type="button"
+                    className={`priority-tpl-btn ${showTemplates ? 'active' : ''}`}
+                    onClick={() => setShowTemplates(prev => !prev)}
+                    title={t('card.templates')}
+                  >
+                    <FiLayers size={13} />
+                  </button>
                 </div>
                 <div className="add-card-buttons">
                   <button className="btn-primary btn-sm" onClick={addCard} disabled={!newCardTitle.trim()}>

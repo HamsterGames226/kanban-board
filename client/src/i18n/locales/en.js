@@ -160,6 +160,20 @@ const en = {
     hoursAgo: '{count}h ago',
 
     quickLabels: 'Quick labels',
+    templates: 'Card templates',
+    attachments: 'Attachments',
+    addAttachment: 'Attach file',
+    noAttachments: 'No attachments yet',
+    uploading: 'Uploading...',
+    fileUploaded: 'File uploaded',
+    fileTooLarge: 'File is too large (max 10 MB)',
+    deleteAttachmentConfirm: 'Delete this attachment?',
+    cover: 'Cover',
+    makeCover: 'Set as cover',
+    removeCover: 'Remove cover',
+    coverSet: 'Cover updated',
+    coverRemoved: 'Cover removed',
+    download: 'Download',
 
     priorities: {
       none: 'None',
@@ -358,6 +372,75 @@ const en = {
 
   markdown: { write: 'Write', preview: 'Preview' },
   toggleDescPreview: 'Toggle card descriptions',
+
+  notifications: {
+    title: 'Notifications',
+    empty: 'No notifications yet',
+    markAllRead: 'Mark all as read',
+    clearAll: 'Clear all',
+  },
+
+  activity: {
+    title: 'Activity',
+    empty: 'No activity yet',
+    actions: {
+      board_created: 'created the board',
+      column_created: 'added column',
+      column_deleted: 'deleted column',
+      card_created: 'created card',
+      card_deleted: 'deleted card',
+      card_moved: 'moved card',
+      card_assigned: 'updated assignees on',
+      card_priority: 'changed priority of',
+      comment_added: 'commented on',
+      attachment_added: 'attached a file to',
+      member_joined: 'added member',
+      member_left: 'left the board',
+      member_removed: 'removed a member',
+      role_changed: 'changed member role',
+    },
+  },
+
+  stats: {
+    title: 'Board Statistics',
+    totalCards: 'Total cards',
+    completed: 'Completed',
+    overdue: 'Overdue',
+    dueToday: 'Due today',
+    completionRate: 'Overall progress',
+    checklistProgress: 'Checklist progress',
+    byColumn: 'By column',
+    byPriority: 'By priority',
+    byMember: 'Member workload',
+  },
+
+  filters: {
+    title: 'Filters & search',
+    searchPlaceholder: 'Search cards...',
+    allPriorities: 'All priorities',
+    allMembers: 'All members',
+    allLabels: 'All labels',
+    onlyMine: 'My cards',
+    onlyOverdue: 'Overdue',
+    reset: 'Reset',
+  },
+
+  templates: {
+    title: 'Board template',
+    blank: 'Blank',
+    kanban: 'Kanban',
+    sprint: 'Sprint',
+    bugs: 'Bug tracker',
+    study: 'Study',
+  },
+
+  calendar: {
+    prevMonth: 'Previous month',
+    nextMonth: 'Next month',
+    noTasksDay: 'No tasks for this day',
+    days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  },
 };
 
 export default en;

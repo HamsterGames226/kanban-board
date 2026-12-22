@@ -37,6 +37,7 @@ app.use('/api/boards', require('./routes/boards'));
 app.use('/api/columns', require('./routes/columns'));
 app.use('/api/cards', require('./routes/cards'));
 app.use('/api/profile', require('./routes/profile'));
+app.use('/api/notifications', require('./routes/notifications'));
 
 socketHandler(io);
 

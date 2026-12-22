@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from '../../i18n';
+import { useToast } from '../../context/ToastContext';
 import api from '../../utils/api';
 import {
   FiEdit2, FiTrash2, FiCopy, FiArrowRight, FiFlag,
@@ -10,6 +11,7 @@ import './CardContextMenu.css';
 
 function CardContextMenu({ card, boardId, columns, members, userRole, position, onClose, onUpdate, onOpenCard }) {
   const { t } = useTranslation();
+  const { showToast, confirmDialog } = useToast();
   const menuRef = useRef(null);
   const [subMenu, setSubMenu] = useState(null); // 'move' | 'priority' | 'assign'
   const canEdit = ['member', 'admin', 'owner'].includes(userRole);
@@ -113,16 +115,27 @@ function CardContextMenu({ card, boardId, columns, members, userRole, position, 
   const handleCopyLink = () => {
     const url = `${window.location.origin}/board/${boardId}?card=${card._id}`;
     navigator.clipboard.writeText(url);
+    showToast(t('common.copied'), 'success', 2000);
     onClose();
   };
 
   const handleDelete = async () => {
     if (!canEdit) return;
-    if (!window.confirm(t('card.deleteCardConfirm'))) return;
+    const ok = await confirmDialog({
+      title: t('card.deleteCard'),
+      message: t('card.deleteCardConfirm'),
+      confirmText: t('common.delete'),
+      cancelText: t('common.cancel'),
+      danger: true
+    });
+    if (!ok) return;
     try {
       await api.delete(`/cards/${card._id}`);
+      showToast(t('common.success'), 'success');
       onUpdate();
-    } catch (err) { console.error(err); }
+    } catch (err) {
+      showToast(err.response?.data?.message || t('common.error'), 'error');
+    }
     onClose();
   };
 

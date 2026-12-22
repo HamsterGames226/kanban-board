@@ -171,6 +171,20 @@ const ru = {
     hoursAgo: '{count}ч назад',
 
     quickLabels: 'Быстрые теги',
+    templates: 'Шаблоны карточки',
+    attachments: 'Вложения',
+    addAttachment: 'Прикрепить файл',
+    noAttachments: 'Вложений пока нет',
+    uploading: 'Загрузка...',
+    fileUploaded: 'Файл загружен',
+    fileTooLarge: 'Файл слишком большой (макс. 10 МБ)',
+    deleteAttachmentConfirm: 'Удалить это вложение?',
+    cover: 'Обложка',
+    makeCover: 'Сделать обложкой',
+    removeCover: 'Убрать обложку',
+    coverSet: 'Обложка установлена',
+    coverRemoved: 'Обложка удалена',
+    download: 'Скачать',
 
     // Приоритеты
     priorities: {
@@ -382,6 +396,75 @@ const ru = {
 
   markdown: { write: 'Редактор', preview: 'Просмотр' },
   toggleDescPreview: 'Показать/скрыть описание карточек',
+
+  notifications: {
+    title: 'Уведомления',
+    empty: 'Пока нет уведомлений',
+    markAllRead: 'Отметить все прочитанными',
+    clearAll: 'Очистить все',
+  },
+
+  activity: {
+    title: 'Активность',
+    empty: 'Событий пока нет',
+    actions: {
+      board_created: 'создал доску',
+      column_created: 'добавил столбец',
+      column_deleted: 'удалил столбец',
+      card_created: 'создал задачу',
+      card_deleted: 'удалил задачу',
+      card_moved: 'переместил задачу',
+      card_assigned: 'обновил исполнителей',
+      card_priority: 'изменил приоритет',
+      comment_added: 'прокомментировал',
+      attachment_added: 'прикрепил файл к',
+      member_joined: 'добавил участника',
+      member_left: 'покинул доску',
+      member_removed: 'удалил участника',
+      role_changed: 'изменил роль участника',
+    },
+  },
+
+  stats: {
+    title: 'Статистика доски',
+    totalCards: 'Всего задач',
+    completed: 'Готово',
+    overdue: 'Просрочено',
+    dueToday: 'На сегодня',
+    completionRate: 'Общий прогресс',
+    checklistProgress: 'Прогресс чеклистов',
+    byColumn: 'По столбцам',
+    byPriority: 'По приоритетам',
+    byMember: 'Нагрузка участников',
+  },
+
+  filters: {
+    title: 'Фильтры и поиск',
+    searchPlaceholder: 'Поиск по задачам...',
+    allPriorities: 'Все приоритеты',
+    allMembers: 'Все участники',
+    allLabels: 'Все теги',
+    onlyMine: 'Мои задачи',
+    onlyOverdue: 'Просроченные',
+    reset: 'Сброс',
+  },
+
+  templates: {
+    title: 'Шаблон доски',
+    blank: 'Пустая',
+    kanban: 'Канбан',
+    sprint: 'Спринт',
+    bugs: 'Баг-трекер',
+    study: 'Учёба',
+  },
+
+  calendar: {
+    prevMonth: 'Предыдущий месяц',
+    nextMonth: 'Следующий месяц',
+    noTasksDay: 'Нет задач на этот день',
+    days: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'],
+    months: ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'],
+  },
 };
 
 export default ru;

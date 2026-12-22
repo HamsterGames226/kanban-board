@@ -63,6 +63,24 @@ const cardSchema = new mongoose.Schema({
       type: Boolean,
       default: false
     }
+  }],
+  coverImage: {
+    type: String,
+    default: ''
+  },
+  attachments: [{
+    name: { type: String, required: true },
+    url: { type: String, required: true },
+    mimeType: { type: String, default: '' },
+    size: { type: Number, default: 0 },
+    uploadedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User'
+    },
+    createdAt: {
+      type: Date,
+      default: Date.now
+    }
   }]
 }, { timestamps: true });
 

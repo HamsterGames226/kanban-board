@@ -1,14 +1,9 @@
 import React, { useState, useMemo } from 'react';
 import { FiChevronLeft, FiChevronRight, FiCheck } from 'react-icons/fi';
+import { useTranslation } from '../../i18n';
 import CardContextMenu from './CardContextMenu';
 import { renderAvatar } from '../../utils/avatar';
 import './CalendarView.css';
-
-const daysOfWeek = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
-const months = [
-  'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
-  'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'
-];
 
 const priorityColors = {
   critical: '#ed4245',
@@ -19,9 +14,23 @@ const priorityColors = {
 };
 
 function CalendarView({ columns, onCardClick, savedLabels, boardId, members, userRole, onUpdate }) {
+  const { t, locale } = useTranslation();
   const [viewDate, setViewDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [contextMenu, setContextMenu] = useState(null);
+
+  const daysOfWeek = useMemo(() => {
+    const val = t('calendar.days');
+    return Array.isArray(val) ? val : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  }, [t]);
+
+  const months = useMemo(() => {
+    const val = t('calendar.months');
+    return Array.isArray(val) ? val : [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December'
+    ];
+  }, [t]);
 
   const allCards = useMemo(() => {
     const cards = [];
@@ -121,9 +130,9 @@ function CalendarView({ columns, onCardClick, savedLabels, boardId, members, use
           {months[month]} {year}
         </div>
         <div className="calendar-nav">
-          <button className="cal-nav-btn" onClick={() => changeMonth(-1)} title="Предыдущий месяц"><FiChevronLeft /></button>
-          <button className="cal-nav-btn today" onClick={() => { const now = new Date(); setViewDate(now); setSelectedDate(now); }}>Сегодня</button>
-          <button className="cal-nav-btn" onClick={() => changeMonth(1)} title="Следующий месяц"><FiChevronRight /></button>
+          <button className="cal-nav-btn" onClick={() => changeMonth(-1)} title={t('calendar.prevMonth')}><FiChevronLeft /></button>
+          <button className="cal-nav-btn today" onClick={() => { const now = new Date(); setViewDate(now); setSelectedDate(now); }}>{t('board.due.today')}</button>
+          <button className="cal-nav-btn" onClick={() => changeMonth(1)} title={t('calendar.nextMonth')}><FiChevronRight /></button>
         </div>
       </div>
 
@@ -195,12 +204,12 @@ function CalendarView({ columns, onCardClick, savedLabels, boardId, members, use
       {/* Mobile selected-day agenda */}
       <div className="calendar-mobile-agenda">
         <div className="cal-agenda-header">
-          <span>{selectedDate.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', weekday: 'short' })}</span>
+          <span>{selectedDate.toLocaleDateString(locale || undefined, { day: 'numeric', month: 'long', weekday: 'short' })}</span>
           <span className="cal-agenda-count">{selectedDayCards.length}</span>
         </div>
         <div className="cal-agenda-list">
           {selectedDayCards.length === 0 ? (
-            <div className="cal-agenda-empty">Нет задач на этот день</div>
+            <div className="cal-agenda-empty">{t('calendar.noTasksDay')}</div>
           ) : (
             selectedDayCards.map(card => (
               <div

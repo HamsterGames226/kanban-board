@@ -2,6 +2,7 @@ const express = require('express');
 const Column = require('../models/Column');
 const Board = require('../models/Board');
 const Card = require('../models/Card');
+const { logActivity } = require('../utils/activity');
 const auth = require('../middleware/auth');
 const router = express.Router();
 
@@ -35,6 +36,13 @@ router.post('/', auth, async (req, res) => {
     await column.save();
     board.columns.push(column._id);
     await board.save();
+
+    await logActivity({
+      boardId,
+      userId: req.user._id,
+      action: 'column_created',
+      details: column.title
+    });
 
     global.io.in(`board:${boardId}`).emit('board:refresh', { boardId });
     res.status(201).json(column);
@@ -81,7 +89,15 @@ router.delete('/:id', auth, async (req, res) => {
     await board.save();
 
     const boardId = column.board;
+    const colTitle = column.title;
     await Column.findByIdAndDelete(column._id);
+
+    await logActivity({
+      boardId,
+      userId: req.user._id,
+      action: 'column_deleted',
+      details: colTitle
+    });
 
     global.io.in(`board:${boardId}`).emit('board:refresh', { boardId });
     res.json({ message: 'Столбец удалён' });

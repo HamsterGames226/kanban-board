@@ -2,12 +2,14 @@ import React, { useState } from 'react';
 import api from '../../utils/api';
 import { useSocket } from '../../context/SocketContext';
 import { useTranslation } from '../../i18n';
+import { useToast } from '../../context/ToastContext';
 import { renderAvatar } from '../../utils/avatar';
 import UserProfileModal from './UserProfileModal';
 import { FiX, FiUserMinus, FiChevronDown } from 'react-icons/fi';
 
 function MembersBar({ board, currentUser, onClose, onUpdate }) {
   const { t } = useTranslation();
+  const { showToast, confirmDialog } = useToast();
   const { onlineUsers } = useSocket();
   const [roleMenuFor, setRoleMenuFor] = useState(null);
   const [viewProfileId, setViewProfileId] = useState(null);
@@ -19,25 +21,49 @@ function MembersBar({ board, currentUser, onClose, onUpdate }) {
 
   const removeMember = async (userId) => {
     const member = board.members.find(m => m.user?._id === userId);
-    if (!window.confirm(t('members.removeMemberConfirm', { name: member?.user?.username }))) return;
-    try { await api.delete(`/boards/${board._id}/members/${userId}`); onUpdate(); }
-    catch (err) { alert(err.response?.data?.message || t('common.error')); }
+    const ok = await confirmDialog({
+      title: t('members.removeMember'),
+      message: t('members.removeMemberConfirm', { name: member?.user?.username }),
+      confirmText: t('common.delete'),
+      cancelText: t('common.cancel'),
+      danger: true
+    });
+    if (!ok) return;
+    try {
+      await api.delete(`/boards/${board._id}/members/${userId}`);
+      showToast(t('common.success'), 'success');
+      onUpdate();
+    } catch (err) {
+      showToast(err.response?.data?.message || t('common.error'), 'error');
+    }
   };
 
   const changeRole = async (userId, newRole) => {
     try {
       await api.put(`/boards/${board._id}/members/${userId}`, { role: newRole });
       setRoleMenuFor(null);
+      showToast(t('common.success'), 'success', 2000);
       onUpdate();
     } catch (err) {
-      alert(err.response?.data?.message || t('common.error'));
+      showToast(err.response?.data?.message || t('common.error'), 'error');
     }
   };
 
   const leaveBoard = async () => {
-    if (!window.confirm(t('members.leaveBoardConfirm'))) return;
-    try { await api.delete(`/boards/${board._id}/members/${currentUser._id}`); }
-    catch (err) { alert(err.response?.data?.message || t('common.error')); }
+    const ok = await confirmDialog({
+      title: t('members.leaveBoard'),
+      message: t('members.leaveBoardConfirm'),
+      confirmText: t('members.leaveBoard'),
+      cancelText: t('common.cancel'),
+      danger: true
+    });
+    if (!ok) return;
+    try {
+      await api.delete(`/boards/${board._id}/members/${currentUser._id}`);
+      showToast(t('members.leaveBoard'), 'info');
+    } catch (err) {
+      showToast(err.response?.data?.message || t('common.error'), 'error');
+    }
   };
 
   const getRoleColor = (role) => ({ owner: '#fee75c', admin: '#5865f2', member: 'var(--text-muted)', viewer: 'var(--text-muted)' })[role];
@@ -116,7 +142,7 @@ function MembersBar({ board, currentUser, onClose, onUpdate }) {
             </>
           )}
         </div>
-        {board.owner?.toString() !== currentUser._id && (
+        {(board.owner?._id || board.owner)?.toString() !== currentUser._id && (
           <div style={{ padding: '12px 8px', borderTop: '1px solid var(--border-subtle)' }}>
             <button className="sidebar-action-btn danger" onClick={leaveBoard}>{t('members.leaveBoard')}</button>
           </div>

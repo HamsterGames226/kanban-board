@@ -5,6 +5,7 @@ import { useTranslation } from '../../i18n';
 import { useHotkeys } from '../Hotkeys/HotkeyProvider';
 import { getAvatarUrl, getInitial, getAvatarColor } from '../../utils/avatar';
 import BrandLogo from './BrandLogo';
+import NotificationBell from './NotificationBell';
 import { FiLogOut, FiHome, FiChevronDown, FiSettings, FiHelpCircle, FiGlobe, FiCheck } from 'react-icons/fi';
 import './Navbar.css';
 
@@ -89,6 +90,8 @@ function Navbar() {
             </div>
           )}
         </div>
+
+        <NotificationBell />
 
         <div className="user-menu" onClick={() => { setShowDropdown(!showDropdown); setShowLangMenu(false); }}>
           {avatarUrl ? (

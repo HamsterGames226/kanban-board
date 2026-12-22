@@ -3,6 +3,8 @@ const Board = require('../models/Board');
 const Column = require('../models/Column');
 const Card = require('../models/Card');
 const User = require('../models/User');
+const Activity = require('../models/Activity');
+const { logActivity, createNotification } = require('../utils/activity');
 const auth = require('../middleware/auth');
 const router = express.Router();
 
@@ -68,6 +70,7 @@ router.get('/:id', auth, async (req, res) => {
       .populate('assignees', 'username avatar customAvatar displayName')
       .populate('createdBy', 'username avatar customAvatar displayName')
       .populate('comments.user', 'username avatar customAvatar displayName')
+      .populate('attachments.uploadedBy', 'username avatar customAvatar displayName')
       .sort({ order: 1 });
 
     const columnsWithCards = columns.map(col => ({
@@ -82,20 +85,104 @@ router.get('/:id', auth, async (req, res) => {
   }
 });
 
+// Board templates
+const BOARD_TEMPLATES = {
+  kanban: {
+    columns: [
+      { title: 'Надо сделать', color: '#ed4245' },
+      { title: 'В работе', color: '#f0b232' },
+      { title: 'На проверке', color: '#5865f2' },
+      { title: 'Готово', color: '#23a559' }
+    ],
+    labels: [
+      { text: 'Срочно', color: '#ed4245' },
+      { text: 'Дизайн', color: '#eb459e' },
+      { text: 'Разработка', color: '#5865f2' }
+    ]
+  },
+  sprint: {
+    columns: [
+      { title: 'Бэклог', color: '#4e5058' },
+      { title: 'В спринт', color: '#00a8fc' },
+      { title: 'В работе', color: '#f0b232' },
+      { title: 'Code Review', color: '#9b59b6' },
+      { title: 'Готово', color: '#23a559' }
+    ],
+    labels: [
+      { text: 'Frontend', color: '#00a8fc' },
+      { text: 'Backend', color: '#23a559' },
+      { text: 'Bug', color: '#ed4245' },
+      { text: 'Feature', color: '#5865f2' }
+    ]
+  },
+  bugs: {
+    columns: [
+      { title: 'Новые баги', color: '#ed4245' },
+      { title: 'Подтверждено', color: '#f0b232' },
+      { title: 'Исправление', color: '#5865f2' },
+      { title: 'Проверка QA', color: '#9b59b6' },
+      { title: 'Закрыто', color: '#23a559' }
+    ],
+    labels: [
+      { text: 'Critical', color: '#ed4245' },
+      { text: 'UI', color: '#eb459e' },
+      { text: 'Mobile', color: '#00a8fc' },
+      { text: 'Regression', color: '#f0b232' }
+    ]
+  },
+  study: {
+    columns: [
+      { title: 'Изучить', color: '#5865f2' },
+      { title: 'В процессе', color: '#f0b232' },
+      { title: 'Повторить', color: '#eb459e' },
+      { title: 'Усвоено', color: '#23a559' }
+    ],
+    labels: [
+      { text: 'Теория', color: '#5865f2' },
+      { text: 'Практика', color: '#23a559' },
+      { text: 'Экзамен', color: '#ed4245' }
+    ]
+  }
+};
+
 // Create board
 router.post('/', auth, async (req, res) => {
   try {
-    const { title, description, background } = req.body;
+    const { title, description, background, template } = req.body;
+    const tpl = template && BOARD_TEMPLATES[template] ? BOARD_TEMPLATES[template] : null;
 
     const board = new Board({
       title,
       description: description || '',
       owner: req.user._id,
       members: [{ user: req.user._id, role: 'owner' }],
-      background: background || { type: 'color', value: '#2f3136' }
+      background: background || { type: 'color', value: '#2f3136' },
+      savedLabels: tpl ? tpl.labels : []
     });
 
     await board.save();
+
+    if (tpl && tpl.columns.length > 0) {
+      const colIds = [];
+      for (let i = 0; i < tpl.columns.length; i++) {
+        const col = await Column.create({
+          title: tpl.columns[i].title,
+          color: tpl.columns[i].color,
+          board: board._id,
+          order: i
+        });
+        colIds.push(col._id);
+      }
+      board.columns = colIds;
+      await board.save();
+    }
+
+    await logActivity({
+      boardId: board._id,
+      userId: req.user._id,
+      action: 'board_created',
+      details: template && template !== 'blank' ? `шаблон: ${template}` : ''
+    });
 
     const populated = await Board.findById(board._id)
       .populate('owner', 'username avatar customAvatar displayName')
@@ -104,6 +191,26 @@ router.post('/', auth, async (req, res) => {
     res.status(201).json(populated);
   } catch (error) {
     console.error('Create board error:', error);
+    res.status(500).json({ message: 'Ошибка сервера' });
+  }
+});
+
+// Get board activity log
+router.get('/:id/activity', auth, async (req, res) => {
+  try {
+    const board = await Board.findById(req.params.id);
+    if (!board) return res.status(404).json({ message: 'Доска не найдена' });
+    const isMember = board.members.some(m => m.user.toString() === req.user._id.toString());
+    if (!isMember) return res.status(403).json({ message: 'Нет доступа' });
+
+    const activities = await Activity.find({ board: board._id })
+      .populate('user', 'username displayName avatar customAvatar')
+      .sort({ createdAt: -1 })
+      .limit(60);
+
+    res.json(activities);
+  } catch (error) {
+    console.error('Get activity error:', error);
     res.status(500).json({ message: 'Ошибка сервера' });
   }
 });
@@ -179,6 +286,21 @@ router.post('/:id/members', auth, async (req, res) => {
       .populate('owner', 'username avatar customAvatar displayName')
       .populate('members.user', 'username avatar customAvatar displayName');
 
+    await createNotification({
+      recipientId: userId,
+      actorId: req.user._id,
+      boardId: board._id,
+      type: 'invite',
+      message: `${req.user.displayName || req.user.username} пригласил вас на доску «${board.title}»`
+    });
+
+    await logActivity({
+      boardId: board._id,
+      userId: req.user._id,
+      action: 'member_joined',
+      details: userToAdd.displayName || userToAdd.username
+    });
+
     global.io.in(`board:${board._id}`).emit('board:refresh', { boardId: board._id });
     res.json(populated);
   } catch (error) {
@@ -216,6 +338,21 @@ const handleUpdateMemberRole = async (req, res) => {
       .populate('owner', 'username avatar customAvatar displayName')
       .populate('members.user', 'username avatar customAvatar displayName');
 
+    await createNotification({
+      recipientId: member.user,
+      actorId: req.user._id,
+      boardId: board._id,
+      type: 'role',
+      message: `${req.user.displayName || req.user.username} изменил вашу роль на «${role}» на доске «${board.title}»`
+    });
+
+    await logActivity({
+      boardId: board._id,
+      userId: req.user._id,
+      action: 'role_changed',
+      details: `${role}`
+    });
+
     global.io.in(`board:${board._id}`).emit('board:refresh', { boardId: board._id });
     res.json(populated);
   } catch (error) {
@@ -227,23 +364,40 @@ const handleUpdateMemberRole = async (req, res) => {
 router.put('/:id/members/:userId', auth, handleUpdateMemberRole);
 router.put('/:id/members/:userId/role', auth, handleUpdateMemberRole);
 
-// Remove member from board (admin+)
+// Remove member from board (admin+ or self leave for non-owner)
 router.delete('/:id/members/:userId', auth, async (req, res) => {
   try {
-    const roleCheck = await checkRole(req.user._id, req.params.id, 'admin');
-    if (!roleCheck.allowed) return res.status(403).json({ message: roleCheck.message });
+    const board = await Board.findById(req.params.id);
+    if (!board) return res.status(404).json({ message: 'Доска не найдена' });
 
-    const board = roleCheck.board;
+    const isSelfLeave = req.user._id.toString() === req.params.userId.toString();
     const memberToRemove = board.members.find(m => m.user.toString() === req.params.userId);
     if (!memberToRemove) return res.status(404).json({ message: 'Участник не найден' });
 
-    if (memberToRemove.role === 'owner') return res.status(403).json({ message: 'Нельзя удалить владельца' });
+    if (memberToRemove.role === 'owner') {
+      return res.status(403).json({ message: 'Владелец не может покинуть или быть удалён с доски' });
+    }
+
+    if (!isSelfLeave) {
+      const roleCheck = await checkRole(req.user._id, req.params.id, 'admin');
+      if (!roleCheck.allowed) return res.status(403).json({ message: roleCheck.message });
+      if (roleCheck.role === 'admin' && memberToRemove.role === 'admin') {
+        return res.status(403).json({ message: 'Администратор не может удалить другого администратора' });
+      }
+    }
 
     board.members = board.members.filter(m => m.user.toString() !== req.params.userId);
     await board.save();
 
+    await logActivity({
+      boardId: board._id,
+      userId: req.user._id,
+      action: isSelfLeave ? 'member_left' : 'member_removed'
+    });
+
+    global.io.in(`board:${board._id}`).emit('member:removed', { userId: req.params.userId });
     global.io.in(`board:${board._id}`).emit('board:refresh', { boardId: board._id });
-    res.json({ message: 'Участник удалён' });
+    res.json({ message: isSelfLeave ? 'Вы покинули доску' : 'Участник удалён' });
   } catch (error) {
     console.error('Remove member error:', error);
     res.status(500).json({ message: 'Ошибка сервера' });
@@ -282,6 +436,13 @@ router.post('/join/:code', auth, async (req, res) => {
     const populated = await Board.findById(board._id)
       .populate('owner', 'username avatar customAvatar displayName')
       .populate('members.user', 'username avatar customAvatar displayName');
+
+    await logActivity({
+      boardId: board._id,
+      userId: req.user._id,
+      action: 'member_joined',
+      details: req.user.displayName || req.user.username
+    });
 
     global.io.in(`board:${board._id}`).emit('board:refresh', { boardId: board._id });
     res.json(populated);

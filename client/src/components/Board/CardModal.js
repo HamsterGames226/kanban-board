@@ -1,19 +1,24 @@
 import React, { useState, useRef } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useTranslation } from '../../i18n';
+import { useToast } from '../../context/ToastContext';
 import { renderAvatar } from '../../utils/avatar';
+import { getFileUrl, isImageFile, formatFileSize } from '../../utils/attachments';
 import api from '../../utils/api';
 import MarkdownEditor from './MarkdownEditor';
 import MarkdownRenderer from './MarkdownRenderer';
 import {
-  FiX, FiTrash2, FiCheck, FiTag, FiUsers,
+  FiX, FiTrash2, FiCheck, FiTag,
   FiMessageSquare, FiCheckSquare, FiEyeOff, FiEdit2,
-  FiCalendar, FiFlag, FiPlus
+  FiCalendar, FiPlus, FiPaperclip, FiImage, FiDownload,
+  FiFile, FiLink2, FiArrowRight
 } from 'react-icons/fi';
 
-function CardModal({ card, boardId, members, userRole, savedLabels = [], onClose, onUpdate }) {
+function CardModal({ card, boardId, members, allColumns = [], userRole, savedLabels = [], onClose, onUpdate }) {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const { showToast, confirmDialog } = useToast();
+  const fileInputRef = useRef(null);
 
   const canEdit = ['member', 'admin', 'owner'].includes(userRole);
   const isViewer = userRole === 'viewer';
@@ -27,6 +32,11 @@ function CardModal({ card, boardId, members, userRole, savedLabels = [], onClose
   const [assignees, setAssignees] = useState(card.assignees || []);
   const [checklist, setChecklist] = useState(card.checklist || []);
   const [comments, setComments] = useState(card.comments || []);
+  const [attachments, setAttachments] = useState(card.attachments || []);
+  const [coverImage, setCoverImage] = useState(card.coverImage || '');
+  const [uploading, setUploading] = useState(false);
+  const [previewImg, setPreviewImg] = useState(null);
+  const [currentColumnId, setCurrentColumnId] = useState(card.column);
 
   const [newComment, setNewComment] = useState('');
   const [newLabelText, setNewLabelText] = useState('');
@@ -55,6 +65,12 @@ function CardModal({ card, boardId, members, userRole, savedLabels = [], onClose
   React.useEffect(() => {
     setComments(card.comments || []);
   }, [card.comments]);
+
+  React.useEffect(() => {
+    setAttachments(card.attachments || []);
+    setCoverImage(card.coverImage || '');
+    setCurrentColumnId(card.column);
+  }, [card.attachments, card.coverImage, card.column]);
 
   // ===== Сохранение =====
   const saveTitle = async () => {
@@ -189,10 +205,105 @@ function CardModal({ card, boardId, members, userRole, savedLabels = [], onClose
     catch (err) { console.error(err); }
   };
 
+  // ===== Вложения и обложка =====
+  const handleFileUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file || !canEdit) return;
+    if (file.size > 10 * 1024 * 1024) {
+      showToast(t('card.fileTooLarge'), 'error');
+      return;
+    }
+    const formData = new FormData();
+    formData.append('file', file);
+    setUploading(true);
+    try {
+      const res = await api.post(`/cards/${card._id}/attachments`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      setAttachments(res.data.attachments || []);
+      setCoverImage(res.data.coverImage || '');
+      showToast(t('card.fileUploaded'), 'success');
+      onUpdate();
+    } catch (err) {
+      showToast(err.response?.data?.message || t('common.error'), 'error');
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const deleteAttachment = async (attId) => {
+    const ok = await confirmDialog({
+      title: t('common.delete'),
+      message: t('card.deleteAttachmentConfirm'),
+      confirmText: t('common.delete'),
+      cancelText: t('common.cancel'),
+      danger: true
+    });
+    if (!ok) return;
+    try {
+      const res = await api.delete(`/cards/${card._id}/attachments/${attId}`);
+      setAttachments(res.data.attachments || []);
+      setCoverImage(res.data.coverImage || '');
+      showToast(t('common.success'), 'success');
+      onUpdate();
+    } catch (err) {
+      showToast(err.response?.data?.message || t('common.error'), 'error');
+    }
+  };
+
+  const setAsCover = async (url) => {
+    try {
+      const next = coverImage === url ? '' : url;
+      const res = await api.put(`/cards/${card._id}/cover`, { coverImage: next });
+      setCoverImage(res.data.coverImage || '');
+      showToast(next ? t('card.coverSet') : t('card.coverRemoved'), 'success', 2000);
+      onUpdate();
+    } catch (err) {
+      showToast(err.response?.data?.message || t('common.error'), 'error');
+    }
+  };
+
+  const handleMoveColumn = async (destColumnId) => {
+    if (!canEdit || destColumnId === currentColumnId) return;
+    const destCol = allColumns.find(c => c._id === destColumnId);
+    try {
+      await api.put(`/cards/${card._id}/move`, {
+        sourceColumnId: currentColumnId,
+        destColumnId,
+        newOrder: destCol?.cards?.length || 0
+      });
+      setCurrentColumnId(destColumnId);
+      showToast(`→ ${destCol?.title || ''}`, 'success', 2000);
+      onUpdate();
+    } catch (err) {
+      showToast(err.response?.data?.message || t('common.error'), 'error');
+    }
+  };
+
+  const copyCardLink = () => {
+    const url = `${window.location.origin}/board/${boardId}?card=${card._id}`;
+    navigator.clipboard.writeText(url);
+    showToast(t('common.copied'), 'success', 2000);
+  };
+
   const deleteCard = async () => {
-    if (!canEdit || !window.confirm(t('card.deleteCardConfirm'))) return;
-    try { await api.delete(`/cards/${card._id}`); onClose(); }
-    catch (err) { console.error(err); }
+    if (!canEdit) return;
+    const ok = await confirmDialog({
+      title: t('card.deleteCard'),
+      message: t('card.deleteCardConfirm'),
+      confirmText: t('common.delete'),
+      cancelText: t('common.cancel'),
+      danger: true
+    });
+    if (!ok) return;
+    try {
+      await api.delete(`/cards/${card._id}`);
+      showToast(t('common.success'), 'success');
+      onClose();
+    } catch (err) {
+      showToast(err.response?.data?.message || t('common.error'), 'error');
+    }
   };
 
   const checkDone = checklist.filter(c => c.completed).length;
@@ -211,6 +322,18 @@ function CardModal({ card, boardId, members, userRole, savedLabels = [], onClose
   return (
     <div className="card-modal-overlay" onClick={onClose}>
       <div className="card-modal-new" onClick={e => e.stopPropagation()}>
+
+        {/* Cover image banner */}
+        {coverImage && (
+          <div className="cm-cover-banner">
+            <img src={getFileUrl(coverImage)} alt="" onClick={() => setPreviewImg(getFileUrl(coverImage))} />
+            {canEdit && (
+              <button type="button" className="cm-cover-remove" onClick={() => setAsCover(coverImage)} title={t('card.removeCover')}>
+                <FiX size={14} /><span>{t('card.removeCover')}</span>
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Priority color strip */}
         <div className="cm-priority-strip" style={{
@@ -251,7 +374,12 @@ function CardModal({ card, boardId, members, userRole, savedLabels = [], onClose
               )}
             </div>
           </div>
-          <button className="cm-close" onClick={onClose}><FiX /></button>
+          <div className="cm-header-actions">
+            <button className="cm-close" onClick={copyCardLink} title={t('contextMenu.copyLink')}>
+              <FiLink2 size={16} />
+            </button>
+            <button className="cm-close" onClick={onClose}><FiX /></button>
+          </div>
         </div>
 
         {isViewer && (
@@ -350,6 +478,87 @@ function CardModal({ card, boardId, members, userRole, savedLabels = [], onClose
               </div>
             )}
 
+            {/* Вложения */}
+            <div className="cm-section">
+              <div className="cm-section-title cm-section-title-row">
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                  <FiPaperclip size={13} />
+                  {t('card.attachments')} ({attachments.length})
+                </span>
+                {canEdit && (
+                  <>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      style={{ display: 'none' }}
+                      onChange={handleFileUpload}
+                    />
+                    <button
+                      type="button"
+                      className="cm-attach-upload-btn"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={uploading}
+                    >
+                      <FiPlus size={12} />
+                      {uploading ? t('card.uploading') : t('card.addAttachment')}
+                    </button>
+                  </>
+                )}
+              </div>
+
+              {attachments.length === 0 ? (
+                <div className="cm-attach-empty">{t('card.noAttachments')}</div>
+              ) : (
+                <div className="cm-attachments-grid">
+                  {attachments.map(att => {
+                    const url = getFileUrl(att.url);
+                    const isImg = isImageFile(att.mimeType, att.url);
+                    const isCover = coverImage === att.url;
+                    return (
+                      <div key={att._id} className="cm-att-card">
+                        {isImg ? (
+                          <div className="cm-att-thumb" onClick={() => setPreviewImg(url)}>
+                            <img src={url} alt={att.name} loading="lazy" />
+                            {isCover && <span className="cm-att-cover-badge">{t('card.cover')}</span>}
+                          </div>
+                        ) : (
+                          <a href={url} target="_blank" rel="noreferrer" className="cm-att-file-icon">
+                            <FiFile size={24} />
+                          </a>
+                        )}
+                        <div className="cm-att-info">
+                          <a href={url} target="_blank" rel="noreferrer" className="cm-att-name" title={att.name}>
+                            {att.name}
+                          </a>
+                          <span className="cm-att-size">{formatFileSize(att.size)}</span>
+                        </div>
+                        <div className="cm-att-actions">
+                          {isImg && canEdit && (
+                            <button
+                              type="button"
+                              className={`cm-att-btn ${isCover ? 'active' : ''}`}
+                              onClick={() => setAsCover(att.url)}
+                              title={isCover ? t('card.removeCover') : t('card.makeCover')}
+                            >
+                              <FiImage size={13} />
+                            </button>
+                          )}
+                          <a href={url} download={att.name} target="_blank" rel="noreferrer" className="cm-att-btn" title={t('card.download')}>
+                            <FiDownload size={13} />
+                          </a>
+                          {canEdit && (
+                            <button type="button" className="cm-att-btn danger" onClick={() => deleteAttachment(att._id)} title={t('common.delete')}>
+                              <FiTrash2 size={13} />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
             {/* Комментарии */}
             <div className="cm-section">
               <div className="cm-section-title">
@@ -384,6 +593,22 @@ function CardModal({ card, boardId, members, userRole, savedLabels = [], onClose
           <div className="cm-sidebar">
             {canEdit && (
               <>
+                {/* Переместить в столбец */}
+                {allColumns.length > 1 && (
+                  <div className="cm-sb-section">
+                    <div className="cm-sb-title"><FiArrowRight size={11} style={{ marginRight: 4 }} />{t('contextMenu.moveTo')}</div>
+                    <select
+                      className="priority-select"
+                      value={currentColumnId || ''}
+                      onChange={e => handleMoveColumn(e.target.value)}
+                    >
+                      {allColumns.map(col => (
+                        <option key={col._id} value={col._id}>{col.title}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
                 {/* Приоритет */}
                 <div className="cm-sb-section">
                   <div className="cm-sb-title">{t('card.priority')}</div>
@@ -486,8 +711,15 @@ function CardModal({ card, boardId, members, userRole, savedLabels = [], onClose
                            }}>{t('common.cancel')}</button>
 
                            {activeSection && (
-                             <button className="cm-label-delete-tiny" onClick={() => {
-                               if (window.confirm(t('common.delete') + '?')) {
+                             <button className="cm-label-delete-tiny" onClick={async () => {
+                               const ok = await confirmDialog({
+                                 title: t('common.delete'),
+                                 message: `${t('common.delete')}?`,
+                                 confirmText: t('common.delete'),
+                                 cancelText: t('common.cancel'),
+                                 danger: true
+                               });
+                               if (ok) {
                                  deleteBoardLabel(activeSection);
                                  setShowLabelPanel(false);
                                  setActiveSection(null);
@@ -552,6 +784,16 @@ function CardModal({ card, boardId, members, userRole, savedLabels = [], onClose
           </div>
         </div>
       </div>
+
+      {/* Lightbox preview for image attachments */}
+      {previewImg && (
+        <div className="cm-lightbox" onClick={() => setPreviewImg(null)}>
+          <button type="button" className="cm-lightbox-close" onClick={() => setPreviewImg(null)}>
+            <FiX size={24} />
+          </button>
+          <img src={previewImg} alt="" onClick={e => e.stopPropagation()} />
+        </div>
+      )}
     </div>
   );
 }

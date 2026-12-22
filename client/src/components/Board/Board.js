@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
 import { useTranslation } from '../../i18n';
+import { useToast } from '../../context/ToastContext';
 import { useHotkeys } from '../Hotkeys/HotkeyProvider';
 import { renderAvatar } from '../../utils/avatar';
 import api from '../../utils/api';
@@ -12,18 +13,26 @@ import CardModal from './CardModal';
 import InviteModal from './InviteModal';
 import MembersBar from './MembersBar';
 import BoardSettingsModal from './BoardSettingsModal';
+import ActivityDrawer from './ActivityDrawer';
+import BoardStatsModal from './BoardStatsModal';
 import CalendarView from './CalendarView';
 import GraphView from './GraphView';
-import { FiPlus, FiUserPlus, FiUsers, FiSettings, FiEyeOff, FiColumns, FiCalendar, FiShare2 } from 'react-icons/fi';
+import {
+  FiPlus, FiUserPlus, FiUsers, FiSettings, FiEyeOff, FiColumns,
+  FiCalendar, FiShare2, FiSearch, FiFilter, FiX, FiActivity, FiBarChart2
+} from 'react-icons/fi';
 import './Board.css';
+import './BoardExtras.css';
 
 function Board() {
   const { id } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
   const { socket, connected } = useSocket();
   const { t } = useTranslation();
-  const { registerHotkey, unregisterAll } = useHotkeys();
+  const { showToast } = useToast();
+  const { registerHotkey } = useHotkeys();
 
   const [board, setBoard] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -31,6 +40,15 @@ function Board() {
   const [showInvite, setShowInvite] = useState(false);
   const [showMembers, setShowMembers] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showActivity, setShowActivity] = useState(false);
+  const [showStats, setShowStats] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filterPriority, setFilterPriority] = useState('all');
+  const [filterAssignee, setFilterAssignee] = useState('all');
+  const [filterLabel, setFilterLabel] = useState('all');
+  const [filterOnlyMine, setFilterOnlyMine] = useState(false);
+  const [filterOnlyOverdue, setFilterOnlyOverdue] = useState(false);
   const [newColumnTitle, setNewColumnTitle] = useState('');
   const [addingColumn, setAddingColumn] = useState(false);
   const [quickAddColumnIndex, setQuickAddColumnIndex] = useState(null);
@@ -74,6 +92,96 @@ function Board() {
   }, [id, navigate]);
 
   useEffect(() => { fetchBoard(); }, [fetchBoard]);
+
+  // ===== Deep-link ?card=<id> =====
+  useEffect(() => {
+    const cardParam = searchParams.get('card');
+    if (!cardParam || !board?.columns) return;
+    for (const col of board.columns) {
+      const found = (col.cards || []).find(c => c._id === cardParam);
+      if (found) {
+        setSelectedCard(found);
+        break;
+      }
+    }
+  }, [searchParams, board]);
+
+  const openCard = useCallback((card) => {
+    setSelectedCard(card);
+    if (card?._id) {
+      setSearchParams(prev => {
+        const next = new URLSearchParams(prev);
+        next.set('card', card._id);
+        return next;
+      }, { replace: true });
+    }
+  }, [setSearchParams]);
+
+  const closeCard = useCallback(() => {
+    setSelectedCard(null);
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev);
+      next.delete('card');
+      return next;
+    }, { replace: true });
+  }, [setSearchParams]);
+
+  const openCardById = useCallback((cardId) => {
+    if (!board?.columns) return;
+    for (const col of board.columns) {
+      const found = (col.cards || []).find(c => c._id === cardId);
+      if (found) {
+        openCard(found);
+        setShowActivity(false);
+        return;
+      }
+    }
+  }, [board, openCard]);
+
+  // ===== Поиск и фильтры =====
+  const hasActiveFilters = Boolean(
+    searchQuery.trim() ||
+    filterPriority !== 'all' ||
+    filterAssignee !== 'all' ||
+    filterLabel !== 'all' ||
+    filterOnlyMine ||
+    filterOnlyOverdue
+  );
+
+  const resetFilters = () => {
+    setSearchQuery('');
+    setFilterPriority('all');
+    setFilterAssignee('all');
+    setFilterLabel('all');
+    setFilterOnlyMine(false);
+    setFilterOnlyOverdue(false);
+  };
+
+  const filteredColumns = useMemo(() => {
+    if (!board?.columns) return [];
+    if (!hasActiveFilters) return board.columns;
+    const q = searchQuery.trim().toLowerCase();
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+
+    return board.columns.map(col => ({
+      ...col,
+      cards: (col.cards || []).filter(card => {
+        if (q) {
+          const hay = `${card.title || ''} ${card.description || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        if (filterPriority !== 'all' && (card.priority || 'none') !== filterPriority) return false;
+        if (filterLabel !== 'all' && !(card.labels || []).includes(filterLabel)) return false;
+        if (filterAssignee !== 'all' && !(card.assignees || []).some(a => (a._id || a) === filterAssignee)) return false;
+        if (filterOnlyMine && !(card.assignees || []).some(a => (a._id || a) === user?._id)) return false;
+        if (filterOnlyOverdue) {
+          if (!card.dueDate || new Date(card.dueDate) >= todayStart) return false;
+        }
+        return true;
+      })
+    }));
+  }, [board, hasActiveFilters, searchQuery, filterPriority, filterAssignee, filterLabel, filterOnlyMine, filterOnlyOverdue, user]);
 
   // ===== Горячие клавиши =====
   useEffect(() => {
@@ -138,9 +246,11 @@ function Board() {
 
     // Escape — закрыть всё
     unsubs.push(registerHotkey('Escape', () => {
-      if (selectedCard) { setSelectedCard(null); return; }
+      if (selectedCard) { closeCard(); return; }
       if (showInvite) { setShowInvite(false); return; }
       if (showSettings) { setShowSettings(false); return; }
+      if (showStats) { setShowStats(false); return; }
+      if (showActivity) { setShowActivity(false); return; }
       if (showMembers) { setShowMembers(false); return; }
       if (addingColumn) { setAddingColumn(false); return; }
       if (quickAddColumnIndex !== null) { setQuickAddColumnIndex(null); return; }
@@ -283,7 +393,10 @@ function Board() {
       await api.post('/columns', { title: newColumnTitle, boardId: board._id });
       setNewColumnTitle('');
       setAddingColumn(false);
-    } catch (err) { console.error(err); }
+      showToast(t('common.success'), 'success', 1800);
+    } catch (err) {
+      showToast(err.response?.data?.message || t('common.error'), 'error');
+    }
   };
 
   // ===== Фон доски =====
@@ -358,7 +471,25 @@ function Board() {
             </button>
           </div>
 
-          <button className="board-action-btn" onClick={() => setShowMembers(!showMembers)}
+          <button className={`board-action-btn has-badge ${showFilters ? 'active' : ''}`}
+            onClick={() => setShowFilters(prev => !prev)}
+            title={t('filters.title')}>
+            <FiFilter />
+            {hasActiveFilters && <span className="filter-active-dot" />}
+          </button>
+
+          <button className="board-action-btn" onClick={() => setShowStats(true)}
+            title={t('stats.title')}>
+            <FiBarChart2 />
+          </button>
+
+          <button className={`board-action-btn ${showActivity ? 'active' : ''}`}
+            onClick={() => { setShowActivity(prev => !prev); setShowMembers(false); }}
+            title={t('activity.title')}>
+            <FiActivity />
+          </button>
+
+          <button className="board-action-btn" onClick={() => { setShowMembers(!showMembers); setShowActivity(false); }}
             title="M">
             <FiUsers /><span>{t('board.members')}</span>
           </button>
@@ -377,10 +508,78 @@ function Board() {
         </div>
       </div>
 
+      {/* ===== ПАНЕЛЬ ПОИСКА И ФИЛЬТРОВ ===== */}
+      {showFilters && (
+        <div className="board-filter-bar">
+          <div className="filter-search-wrap">
+            <FiSearch size={14} className="filter-search-icon" />
+            <input
+              type="text"
+              className="filter-search-input"
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              placeholder={t('filters.searchPlaceholder')}
+            />
+            {searchQuery && (
+              <button type="button" className="filter-clear-x" onClick={() => setSearchQuery('')}>
+                <FiX size={13} />
+              </button>
+            )}
+          </div>
+
+          <select className="filter-select" value={filterPriority} onChange={e => setFilterPriority(e.target.value)}>
+            <option value="all">{t('filters.allPriorities')}</option>
+            {['critical', 'high', 'medium', 'low', 'none'].map(p => (
+              <option key={p} value={p}>{t(`card.priorities.${p}`)}</option>
+            ))}
+          </select>
+
+          <select className="filter-select" value={filterAssignee} onChange={e => setFilterAssignee(e.target.value)}>
+            <option value="all">{t('filters.allMembers')}</option>
+            {(board.members || []).map(m => (
+              <option key={m.user?._id} value={m.user?._id}>
+                {m.user?.displayName || m.user?.username}
+              </option>
+            ))}
+          </select>
+
+          {(board.savedLabels || []).length > 0 && (
+            <select className="filter-select" value={filterLabel} onChange={e => setFilterLabel(e.target.value)}>
+              <option value="all">{t('filters.allLabels')}</option>
+              {board.savedLabels.map(l => (
+                <option key={l._id} value={l._id}>{l.text}</option>
+              ))}
+            </select>
+          )}
+
+          <button
+            type="button"
+            className={`filter-chip ${filterOnlyMine ? 'active' : ''}`}
+            onClick={() => setFilterOnlyMine(prev => !prev)}
+          >
+            {t('filters.onlyMine')}
+          </button>
+
+          <button
+            type="button"
+            className={`filter-chip overdue ${filterOnlyOverdue ? 'active' : ''}`}
+            onClick={() => setFilterOnlyOverdue(prev => !prev)}
+          >
+            {t('filters.onlyOverdue')}
+          </button>
+
+          {hasActiveFilters && (
+            <button type="button" className="filter-reset-btn" onClick={resetFilters}>
+              <FiX size={12} /> {t('filters.reset')}
+            </button>
+          )}
+        </div>
+      )}
+
       {/* ===== МОБИЛЬНЫЕ ТАБЫ КОЛОНОК ===== */}
-      {viewMode === 'kanban' && board.columns.length > 0 && (
+      {viewMode === 'kanban' && filteredColumns.length > 0 && (
         <div className="mobile-column-tabs">
-          {board.columns.map((col, idx) => (
+          {filteredColumns.map((col, idx) => (
             <button
               key={col._id}
               type="button"
@@ -412,8 +611,8 @@ function Board() {
       <div className="board-container" style={getBoardBackground()}>
         {viewMode === 'calendar' ? (
           <CalendarView 
-            columns={board.columns} 
-            onCardClick={setSelectedCard}
+            columns={filteredColumns} 
+            onCardClick={openCard}
             savedLabels={board.savedLabels}
             boardId={board._id}
             members={board.members}
@@ -422,8 +621,8 @@ function Board() {
           />
         ) : viewMode === 'graph' ? (
           <GraphView 
-            board={board} 
-            onCardClick={setSelectedCard}
+            board={{ ...board, columns: filteredColumns }} 
+            onCardClick={openCard}
             boardId={board._id}
             members={board.members}
             userRole={getUserRole()}
@@ -442,7 +641,7 @@ function Board() {
                   onScroll={handleColumnsScroll}
                   {...provided.droppableProps}
                 >
-                  {board.columns.map((column, index) => (
+                  {filteredColumns.map((column, index) => (
                     <Draggable key={column._id} draggableId={column._id} index={index}
                       isDragDisabled={isViewer()}>
                       {(provided, snapshot) => (
@@ -452,7 +651,7 @@ function Board() {
                             column={column}
                             boardId={board._id}
                             dragHandleProps={provided.dragHandleProps}
-                            onCardClick={setSelectedCard}
+                            onCardClick={openCard}
                             onUpdate={fetchBoard}
                             members={board.members}
                             userRole={getUserRole()}
@@ -502,6 +701,12 @@ function Board() {
           <MembersBar board={board} currentUser={user}
             onClose={() => setShowMembers(false)} onUpdate={fetchBoard} />
         )}
+
+        {showActivity && (
+          <ActivityDrawer boardId={board._id}
+            onClose={() => setShowActivity(false)}
+            onOpenCardById={openCardById} />
+        )}
       </div>
 
       {selectedCard && (
@@ -509,9 +714,10 @@ function Board() {
           card={selectedCard}
           boardId={board._id}
           members={board.members}
+          allColumns={board.columns}
           userRole={getUserRole()}
           savedLabels={board.savedLabels}
-          onClose={() => setSelectedCard(null)}
+          onClose={closeCard}
           onUpdate={fetchBoard}
         />
       )}
@@ -520,6 +726,9 @@ function Board() {
       )}
       {showSettings && (
         <BoardSettingsModal board={board} onClose={() => setShowSettings(false)} onUpdate={fetchBoard} />
+      )}
+      {showStats && (
+        <BoardStatsModal board={board} onClose={() => setShowStats(false)} />
       )}
     </div>
   );

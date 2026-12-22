@@ -29,6 +29,9 @@ module.exports = (io) => {
   io.on('connection', async (socket) => {
     console.log(`✅ Socket connected: ${socket.user.username} (${socket.id})`);
 
+    // Join personal room for real-time notifications
+    socket.join(`user:${socket.user._id}`);
+
     await User.findByIdAndUpdate(socket.user._id, { status: 'online' });
 
     socket.on('board:join', (boardId) => {
