@@ -11,6 +11,7 @@ import {
   FiDroplet, FiMaximize2, FiMinimize2, FiCopy, FiInbox,
   FiPaperclip, FiChevronLeft, FiChevronRight, FiLayers
 } from 'react-icons/fi';
+import { BsClock, BsChatDots, BsCheckSquare } from 'react-icons/bs';
 
 const CARD_TEMPLATES = [
   {
@@ -46,7 +47,6 @@ const CARD_TEMPLATES = [
     ]
   }
 ];
-import { BsClock, BsChatDots, BsCheckSquare } from 'react-icons/bs';
 
 const COLUMN_COLORS = [
   '#ed4245', '#f0b232', '#fee75c', '#57f287', '#23a559',
