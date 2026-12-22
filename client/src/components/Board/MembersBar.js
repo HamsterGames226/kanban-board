@@ -91,6 +91,7 @@ function MembersBar({ board, currentUser, onClose, onUpdate }) {
 
   return (
     <>
+      <div className="members-backdrop" onClick={onClose} />
       <div className="members-bar">
         <div className="members-bar-header">
           <h3>{t('members.title')} — {board.members.length}</h3>

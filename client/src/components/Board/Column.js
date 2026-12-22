@@ -6,8 +6,8 @@ import api from '../../utils/api';
 import CardContextMenu from './CardContextMenu';
 import MarkdownRenderer from './MarkdownRenderer';
 import {
-  FiPlus, FiEdit2, FiTrash2, FiMoreHorizontal,
-  FiDroplet, FiMaximize2, FiMinimize2, FiCopy, FiArchive
+  FiPlus, FiEdit2, FiTrash2, FiMoreHorizontal, FiMoreVertical,
+  FiDroplet, FiMaximize2, FiMinimize2, FiCopy
 } from 'react-icons/fi';
 import { BsClock, BsChatDots, BsCheckSquare } from 'react-icons/bs';
 
@@ -76,7 +76,11 @@ function Column({
       }
     };
     document.addEventListener('mousedown', handle);
-    return () => document.removeEventListener('mousedown', handle);
+    document.addEventListener('touchstart', handle);
+    return () => {
+      document.removeEventListener('mousedown', handle);
+      document.removeEventListener('touchstart', handle);
+    };
   }, [showColumnMenu]);
 
   const cancelAddCard = () => {
@@ -149,7 +153,9 @@ function Column({
   const handleCardContextMenu = (e, card) => {
     e.preventDefault();
     e.stopPropagation();
-    setContextMenu({ card, position: { x: e.clientX, y: e.clientY } });
+    const x = e.clientX || (e.currentTarget.getBoundingClientRect().left + 12);
+    const y = e.clientY || (e.currentTarget.getBoundingClientRect().bottom + 4);
+    setContextMenu({ card, position: { x, y } });
   };
 
   const formatDueDate = (date) => {
@@ -183,7 +189,7 @@ function Column({
   // ===== Свёрнутый столбец =====
   if (collapsed) {
     return (
-      <div className="column column-collapsed" onClick={() => setCollapsed(false)}>
+      <div className="column column-collapsed" onClick={() => toggleCollapse(false)}>
         <div className="column-collapsed-color" style={{ background: column.color }} />
         <div className="column-collapsed-title">{column.title}</div>
         <div className="column-collapsed-count">{cardCount}</div>
@@ -200,7 +206,7 @@ function Column({
           <div
             className="column-color-dot"
             style={{ background: column.color }}
-            onClick={() => canEdit && setShowColorPicker(!showColorPicker)}
+            onClick={(e) => { e.stopPropagation(); canEdit && setShowColorPicker(!showColorPicker); }}
             title={canEdit ? t('column.changeColor') : ''}
           />
           {editing ? (
@@ -231,7 +237,7 @@ function Column({
           <div className="column-header-actions">
             <button
               className="column-action-btn"
-              onClick={() => setShowColumnMenu(!showColumnMenu)}
+              onClick={(e) => { e.stopPropagation(); setShowColumnMenu(!showColumnMenu); }}
             >
               <FiMoreHorizontal />
             </button>
@@ -261,7 +267,7 @@ function Column({
               </div>
             )}
 
-            <button className="column-dropdown-item" onClick={() => { setCollapsed(true); setShowColumnMenu(false); }}>
+            <button className="column-dropdown-item" onClick={() => { toggleCollapse(true); setShowColumnMenu(false); }}>
               <FiMinimize2 /><span>{t('column.collapse')}</span>
             </button>
             <button className="column-dropdown-item" onClick={duplicateColumn}>
@@ -323,7 +329,17 @@ function Column({
                           </div>
                         )}
 
-                        <div className="card-title">{cardData.title}</div>
+                        <div className="card-top-row">
+                          <div className="card-title">{cardData.title}</div>
+                          <button
+                            type="button"
+                            className="card-mobile-menu-btn"
+                            onClick={(e) => handleCardContextMenu(e, cardData)}
+                            aria-label={t('common.actions')}
+                          >
+                            <FiMoreVertical size={15} />
+                          </button>
+                        </div>
 
                         {descPreview && (
                           <div className="card-desc-preview">{descPreview}</div>

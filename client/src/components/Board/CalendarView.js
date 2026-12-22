@@ -20,6 +20,7 @@ const priorityColors = {
 
 function CalendarView({ columns, onCardClick, savedLabels, boardId, members, userRole, onUpdate }) {
   const [viewDate, setViewDate] = useState(new Date());
+  const [selectedDate, setSelectedDate] = useState(new Date());
   const [contextMenu, setContextMenu] = useState(null);
 
   const allCards = useMemo(() => {
@@ -81,10 +82,25 @@ function CalendarView({ columns, onCardClick, savedLabels, boardId, members, use
     setViewDate(new Date(year, month + offset, 1));
   };
 
+  const toLocalDateKey = (date) => {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  };
+
   const getCardsForDate = (date) => {
-    const dStr = date.toISOString().split('T')[0];
+    const dStr = toLocalDateKey(date);
     return allCards.filter(c => c.dueDate.split('T')[0] === dStr);
   };
+
+  const isSameDay = (a, b) => {
+    return a.getDate() === b.getDate() &&
+           a.getMonth() === b.getMonth() &&
+           a.getFullYear() === b.getFullYear();
+  };
+
+  const selectedDayCards = getCardsForDate(selectedDate);
 
   const isToday = (date) => {
     const today = new Date();
@@ -106,7 +122,7 @@ function CalendarView({ columns, onCardClick, savedLabels, boardId, members, use
         </div>
         <div className="calendar-nav">
           <button className="cal-nav-btn" onClick={() => changeMonth(-1)} title="Предыдущий месяц"><FiChevronLeft /></button>
-          <button className="cal-nav-btn today" onClick={() => setViewDate(new Date())}>Сегодня</button>
+          <button className="cal-nav-btn today" onClick={() => { const now = new Date(); setViewDate(now); setSelectedDate(now); }}>Сегодня</button>
           <button className="cal-nav-btn" onClick={() => changeMonth(1)} title="Следующий месяц"><FiChevronRight /></button>
         </div>
       </div>
@@ -119,8 +135,23 @@ function CalendarView({ columns, onCardClick, savedLabels, boardId, members, use
           {calendarDays.map((day, idx) => {
             const dateCards = getCardsForDate(day.date);
             return (
-              <div key={idx} className={`calendar-cell ${day.currentMonth ? '' : 'other-month'} ${isToday(day.date) ? 'today' : ''} ${day.isWeekend ? 'weekend' : ''}`}>
+              <div
+                key={idx}
+                className={`calendar-cell ${day.currentMonth ? '' : 'other-month'} ${isToday(day.date) ? 'today' : ''} ${isSameDay(day.date, selectedDate) ? 'selected' : ''} ${day.isWeekend ? 'weekend' : ''}`}
+                onClick={() => setSelectedDate(day.date)}
+              >
                 <div className="calendar-day-num">{day.date.getDate()}</div>
+                {dateCards.length > 0 && (
+                  <div className="cal-mobile-dots">
+                    {dateCards.slice(0, 4).map(card => (
+                      <span
+                        key={card._id}
+                        className="cal-mobile-dot"
+                        style={{ background: card.priority !== 'none' ? priorityColors[card.priority] : '#5865f2' }}
+                      />
+                    ))}
+                  </div>
+                )}
                 <div className="calendar-cell-content">
                   {dateCards.map(card => (
                     <div 
@@ -158,6 +189,43 @@ function CalendarView({ columns, onCardClick, savedLabels, boardId, members, use
               </div>
             );
           })}
+        </div>
+      </div>
+
+      {/* Mobile selected-day agenda */}
+      <div className="calendar-mobile-agenda">
+        <div className="cal-agenda-header">
+          <span>{selectedDate.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', weekday: 'short' })}</span>
+          <span className="cal-agenda-count">{selectedDayCards.length}</span>
+        </div>
+        <div className="cal-agenda-list">
+          {selectedDayCards.length === 0 ? (
+            <div className="cal-agenda-empty">Нет задач на этот день</div>
+          ) : (
+            selectedDayCards.map(card => (
+              <div
+                key={card._id}
+                className="calendar-card-item cal-agenda-card"
+                onClick={() => onCardClick(card)}
+                style={{ borderLeft: card.priority !== 'none' ? `3px solid ${priorityColors[card.priority]}` : '3px solid #5865f2' }}
+              >
+                <div className="cal-card-main">
+                  <span className="cal-card-title">{card.title}</span>
+                  <div className="cal-card-assignees">
+                    {card.assignees?.slice(0, 3).map(u => (
+                      <div key={u._id} className="cal-card-avatar">
+                        {renderAvatar(u, 20)}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div className="cal-card-meta">
+                  <span className="cal-card-col-info">{card.columnName}</span>
+                  {card.completed && <FiCheck className="cal-card-done" size={14} />}
+                </div>
+              </div>
+            ))
+          )}
         </div>
       </div>
 

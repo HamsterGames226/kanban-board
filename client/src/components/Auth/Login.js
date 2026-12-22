@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useTranslation } from '../../i18n';
-import { FiLayout } from 'react-icons/fi';
+import BrandLogo from '../common/BrandLogo';
 import './Auth.css';
 
 function Login() {
@@ -32,7 +32,7 @@ function Login() {
     <div className="auth-container">
       <div className="auth-card">
         <div className="auth-logo">
-          <div className="auth-logo-icon"><FiLayout /></div>
+          <div className="auth-logo-icon"><BrandLogo size={48} /></div>
           <span className="auth-logo-text">TaskBoard</span>
         </div>
         <h1>{t('auth.welcomeBack')}</h1>

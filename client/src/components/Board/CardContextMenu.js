@@ -22,7 +22,11 @@ function CardContextMenu({ card, boardId, columns, members, userRole, position, 
       }
     };
     const handleEsc = (e) => { if (e.key === 'Escape') onClose(); };
-    const handleScroll = () => onClose();
+    const handleScroll = (e) => {
+      if (menuRef.current && menuRef.current.contains(e.target)) return;
+      if (window.innerWidth <= 768) return;
+      onClose();
+    };
 
     document.addEventListener('mousedown', handleClick);
     document.addEventListener('keydown', handleEsc);
@@ -35,17 +39,17 @@ function CardContextMenu({ card, boardId, columns, members, userRole, position, 
     };
   }, [onClose]);
 
-  // Позиционирование — не выходить за экран
+  // Позиционирование — не выходить за экран (на десктопе)
   useEffect(() => {
-    if (!menuRef.current) return;
+    if (!menuRef.current || window.innerWidth <= 768) return;
     const rect = menuRef.current.getBoundingClientRect();
     const pad = 8;
 
     if (rect.right > window.innerWidth - pad) {
-      menuRef.current.style.left = `${position.x - rect.width}px`;
+      menuRef.current.style.left = `${Math.max(pad, position.x - rect.width)}px`;
     }
     if (rect.bottom > window.innerHeight - pad) {
-      menuRef.current.style.top = `${position.y - rect.height}px`;
+      menuRef.current.style.top = `${Math.max(pad, position.y - rect.height)}px`;
     }
   }, [position, subMenu]);
 
@@ -134,9 +138,17 @@ function CardContextMenu({ card, boardId, columns, members, userRole, position, 
   const currentColumn = columns?.find(c => c._id === card.column);
   const otherColumns = columns?.filter(c => c._id !== card.column) || [];
 
+  const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+
   return (
-    <div className="ctx-menu" ref={menuRef}
-      style={{ top: position.y, left: position.x }}>
+    <>
+      <div className="ctx-backdrop" onClick={onClose} />
+      <div
+        className="ctx-menu"
+        ref={menuRef}
+        style={isMobile ? undefined : { top: position.y, left: position.x }}
+        onClick={e => e.stopPropagation()}
+      >
 
       {/* Основное меню */}
       {!subMenu && (
@@ -262,7 +274,8 @@ function CardContextMenu({ card, boardId, columns, members, userRole, position, 
           })}
         </>
       )}
-    </div>
+      </div>
+    </>
   );
 }
 

@@ -378,34 +378,64 @@
   .dashboard {
     flex-direction: column;
     overflow-y: auto;
-    height: auto;
-    min-height: calc(100vh - 48px);
+    -webkit-overflow-scrolling: touch;
+    height: calc(100vh - var(--navbar-height) - var(--safe-top));
+    height: calc(100dvh - var(--navbar-height) - var(--safe-top));
+    min-height: 0;
   }
 
   .dashboard-sidebar {
     width: 100%;
     border-right: none;
     border-bottom: 1px solid var(--bg-primary);
-    padding: 12px;
+    padding: 10px 12px;
     height: auto;
     overflow-y: visible;
+    flex-shrink: 0;
   }
 
   .sidebar-section {
-    margin-bottom: 12px;
+    margin-bottom: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
   }
 
+  .sidebar-section:nth-child(2),
+  .sidebar-title,
   .sidebar-boards {
-    display: none; /* Hide sidebar board list on mobile to save space */
+    display: none;
+  }
+
+  .sidebar-btn {
+    justify-content: center;
+    background: var(--bg-tertiary);
+    color: var(--text-normal);
+    font-size: 13px;
+    font-weight: 600;
+    min-height: 42px;
+    padding: 8px 10px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .sidebar-btn span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .dashboard-content {
-    padding: 16px;
+    padding: 16px 14px calc(24px + var(--safe-bottom));
     overflow-y: visible;
   }
 
+  .dashboard-header {
+    margin-bottom: 18px;
+  }
+
   .dashboard-header h1 {
-    font-size: 24px;
+    font-size: 22px;
   }
 
   .dashboard-subtitle {
@@ -418,12 +448,58 @@
   }
 
   .board-card.create-card {
-    min-height: 120px;
+    min-height: 96px;
+    flex-direction: row;
+    gap: 10px;
+    font-size: 15px;
+  }
+
+  .create-icon {
+    font-size: 24px;
+  }
+
+  .board-card-header {
+    padding: 16px;
+    min-height: 68px;
+  }
+
+  .board-card-title {
+    font-size: 17px;
+    word-break: break-word;
+  }
+
+  .board-delete-btn {
+    opacity: 1;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+  }
+
+  .board-card-body {
+    padding: 14px 16px 16px;
+  }
+
+  .modal-overlay {
+    padding: 0;
+    align-items: flex-end;
   }
 
   .modal-content {
-    padding: 24px;
-    margin: 16px;
+    padding: 22px 18px calc(22px + var(--safe-bottom));
+    margin: 0;
     max-width: 100%;
+    max-height: 90dvh;
+    overflow-y: auto;
+    border-radius: 20px 20px 0 0;
+  }
+
+  .modal-actions {
+    gap: 10px;
+  }
+
+  .modal-actions button {
+    flex: 1;
+    min-height: 44px;
+    justify-content: center;
   }
 }

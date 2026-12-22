@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import { useAuth } from '../../context/AuthContext';
@@ -35,6 +35,8 @@ function Board() {
   const [addingColumn, setAddingColumn] = useState(false);
   const [quickAddColumnIndex, setQuickAddColumnIndex] = useState(null);
   const [viewMode, setViewMode] = useState('kanban');
+  const [activeColumnIdx, setActiveColumnIdx] = useState(0);
+  const columnsContainerRef = useRef(null);
 
   const [showDescPreview] = useState(() => {
     return localStorage.getItem('showDescPreview') !== 'false';
@@ -244,6 +246,36 @@ function Board() {
     } catch { fetchBoard(); }
   };
 
+  // ===== Мобильная навигация по колонкам =====
+  const scrollToColumn = (idx) => {
+    setActiveColumnIdx(idx);
+    const container = columnsContainerRef.current;
+    if (!container) return;
+    const wrappers = container.querySelectorAll('.column-wrapper, .add-column-wrapper');
+    const target = wrappers[idx];
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+  };
+
+  const handleColumnsScroll = () => {
+    const container = columnsContainerRef.current;
+    if (!container || !board?.columns?.length) return;
+    const containerCenter = container.scrollLeft + container.clientWidth / 2;
+    const wrappers = container.querySelectorAll('.column-wrapper');
+    let closestIdx = 0;
+    let closestDist = Infinity;
+    wrappers.forEach((el, idx) => {
+      const elCenter = el.offsetLeft + el.offsetWidth / 2;
+      const dist = Math.abs(elCenter - containerCenter);
+      if (dist < closestDist) {
+        closestDist = dist;
+        closestIdx = idx;
+      }
+    });
+    setActiveColumnIdx(closestIdx);
+  };
+
   // ===== Добавить столбец =====
   const addColumn = async () => {
     if (!newColumnTitle.trim() || isViewer()) return;
@@ -312,14 +344,17 @@ function Board() {
             <button className={`view-btn ${viewMode === 'kanban' ? 'active' : ''}`} 
               onClick={() => setViewMode('kanban')} title={t('board.kanban')}>
               <FiColumns />
+              <span>{t('board.kanban')}</span>
             </button>
             <button className={`view-btn ${viewMode === 'calendar' ? 'active' : ''}`}
               onClick={() => setViewMode('calendar')} title={t('board.calendar')}>
               <FiCalendar />
+              <span>{t('board.calendar')}</span>
             </button>
             <button className={`view-btn ${viewMode === 'graph' ? 'active' : ''}`}
               onClick={() => setViewMode('graph')} title={t('board.graph')}>
               <FiShare2 />
+              <span>{t('board.graph')}</span>
             </button>
           </div>
 
@@ -341,6 +376,37 @@ function Board() {
           </button>
         </div>
       </div>
+
+      {/* ===== МОБИЛЬНЫЕ ТАБЫ КОЛОНОК ===== */}
+      {viewMode === 'kanban' && board.columns.length > 0 && (
+        <div className="mobile-column-tabs">
+          {board.columns.map((col, idx) => (
+            <button
+              key={col._id}
+              type="button"
+              className={`mobile-col-tab ${activeColumnIdx === idx ? 'active' : ''}`}
+              onClick={() => scrollToColumn(idx)}
+            >
+              <span className="mobile-col-tab-dot" style={{ background: col.color || '#5865f2' }} />
+              <span className="mobile-col-tab-title">{col.title}</span>
+              <span className="mobile-col-tab-count">{col.cards?.length || 0}</span>
+            </button>
+          ))}
+          {canEdit() && (
+            <button
+              type="button"
+              className="mobile-col-tab mobile-col-tab-add"
+              onClick={() => {
+                setAddingColumn(true);
+                setTimeout(() => scrollToColumn(board.columns.length), 60);
+              }}
+              aria-label={t('board.addColumn')}
+            >
+              <FiPlus size={14} />
+            </button>
+          )}
+        </div>
+      )}
 
       {/* ===== КОНТЕНТ ===== */}
       <div className="board-container" style={getBoardBackground()}>
@@ -367,7 +433,15 @@ function Board() {
           <DragDropContext onDragEnd={handleDragEnd}>
             <Droppable droppableId="board" direction="horizontal" type="column">
               {(provided) => (
-                <div className="board-columns" ref={provided.innerRef} {...provided.droppableProps}>
+                <div
+                  className="board-columns"
+                  ref={(el) => {
+                    provided.innerRef(el);
+                    columnsContainerRef.current = el;
+                  }}
+                  onScroll={handleColumnsScroll}
+                  {...provided.droppableProps}
+                >
                   {board.columns.map((column, index) => (
                     <Draggable key={column._id} draggableId={column._id} index={index}
                       isDragDisabled={isViewer()}>

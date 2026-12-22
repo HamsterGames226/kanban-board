@@ -1,6 +1,7 @@
 .user-profile-overlay {
   position: fixed;
   top: 0; left: 0; right: 0; bottom: 0;
+  padding: 16px;
   background: rgba(0, 0, 0, 0.7);
   display: flex;
   align-items: center;
@@ -12,8 +13,10 @@
 .user-profile-modal {
   background: var(--bg-floating);
   border-radius: var(--radius-xl);
-  width: 340px;
-  overflow: hidden;
+  width: 100%;
+  max-width: 340px;
+  max-height: 88dvh;
+  overflow-y: auto;
   box-shadow: var(--shadow-high);
   animation: modalSlideIn 0.2s ease;
   position: relative;

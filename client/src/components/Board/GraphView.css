@@ -115,33 +115,51 @@
 
 /* Media Queries */
 @media (max-width: 768px) {
+  .graph-view-container {
+    margin: 8px;
+    border-radius: 12px;
+    height: calc(100% - 16px);
+  }
+
   .graph-legend {
     top: 8px;
     left: 8px;
-    padding: 8px;
-    min-width: 120px;
+    right: 8px;
+    padding: 8px 10px;
+    min-width: 0;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
     gap: 8px;
   }
 
   .legend-item {
     font-size: 11px;
-    gap: 8px;
+    gap: 5px;
   }
 
   .graph-mode-toggle {
-    padding-top: 4px;
-    gap: 4px;
+    padding-top: 0;
+    border-top: none;
+    gap: 6px;
+    margin-left: auto;
   }
 
   .graph-mode-btn {
-    height: 28px;
-    font-size: 11px;
+    width: 34px;
+    height: 34px;
+    min-height: 34px;
+    flex: none;
+    font-size: 14px;
   }
 
   .graph-controls-hint {
-    bottom: 8px;
+    bottom: calc(8px + var(--safe-bottom));
+    left: 8px;
     right: 8px;
-    padding: 4px 8px;
+    text-align: center;
+    padding: 6px 10px;
     font-size: 10px;
   }
 }

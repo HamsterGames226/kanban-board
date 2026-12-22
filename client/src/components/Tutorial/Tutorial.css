@@ -1,6 +1,7 @@
 .tutorial-overlay {
   position: fixed;
   top: 0; left: 0; right: 0; bottom: 0;
+  padding: 16px;
   background: rgba(0, 0, 0, 0.85);
   display: flex;
   align-items: center;
@@ -15,6 +16,8 @@
   padding: 40px;
   width: 100%;
   max-width: 480px;
+  max-height: 90dvh;
+  overflow-y: auto;
   text-align: center;
   position: relative;
   box-shadow: var(--shadow-high);

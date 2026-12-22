@@ -1,7 +1,9 @@
 .profile-page {
   flex: 1;
   overflow-y: auto;
-  height: calc(100vh - 48px);
+  -webkit-overflow-scrolling: touch;
+  height: calc(100vh - var(--navbar-height) - var(--safe-top));
+  height: calc(100dvh - var(--navbar-height) - var(--safe-top));
   padding: 32px;
 }
 
@@ -447,44 +449,79 @@ img.avatar-large {
 /* Media Queries */
 @media (max-width: 768px) {
   .profile-page {
-    padding: 16px;
+    padding: 16px 14px calc(28px + var(--safe-bottom));
   }
-  
+
+  .profile-title {
+    font-size: 22px;
+    margin-bottom: 16px;
+  }
+
   .profile-section {
     padding: 16px;
   }
-  
+
   .avatar-section {
     flex-direction: column;
     align-items: center;
     text-align: center;
     gap: 16px;
   }
-  
+
   .avatar-actions {
     width: 100%;
     flex-direction: row;
+    flex-wrap: wrap;
     justify-content: center;
     gap: 8px;
   }
-  
-  .language-grid {
-    grid-template-columns: 1fr;
+
+  .avatar-actions button {
+    min-height: 40px;
   }
-  
+
+  .language-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
   .language-option {
     min-width: 0;
     width: 100%;
+    padding: 10px 12px;
+    min-height: 46px;
   }
-  
+
   .account-field {
     flex-direction: column;
     align-items: flex-start;
-    gap: 12px;
+    gap: 10px;
   }
-  
+
   .account-field button {
     width: 100%;
+    min-height: 42px;
     justify-content: center;
+  }
+
+  .edit-actions {
+    gap: 8px;
+  }
+
+  .edit-actions button {
+    flex: 1;
+    min-height: 42px;
+    justify-content: center;
+  }
+
+  .preference-item {
+    gap: 12px;
+  }
+}
+
+@media (max-width: 380px) {
+  .language-grid {
+    grid-template-columns: 1fr;
   }
 }

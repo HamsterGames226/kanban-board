@@ -3,9 +3,13 @@
   align-items: center;
   justify-content: center;
   min-height: 100vh;
+  min-height: 100dvh;
+  padding: calc(20px + var(--safe-top)) 16px calc(20px + var(--safe-bottom));
   background: var(--bg-primary);
   position: relative;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .auth-container::before {
@@ -74,12 +78,11 @@
 .auth-logo-icon {
   width: 48px;
   height: 48px;
-  background: var(--brand-500);
   border-radius: var(--radius-lg);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 24px;
+  flex-shrink: 0;
 }
 
 .auth-logo-text {
@@ -185,22 +188,34 @@
 /* Media Queries */
 @media (max-width: 480px) {
   .auth-card {
-    padding: 24px;
-    margin: 16px;
+    padding: 24px 18px;
+    margin: 0;
     border-radius: var(--radius-lg);
   }
-  
-  .auth-logo-icon {
-    width: 40px;
-    height: 40px;
-    font-size: 20px;
+
+  .auth-logo {
+    margin-bottom: 18px;
   }
-  
+
+  .auth-logo-icon {
+    width: 42px;
+    height: 42px;
+  }
+
+  .auth-logo-icon img {
+    width: 42px !important;
+    height: 42px !important;
+  }
+
   .auth-logo-text {
     font-size: 24px;
   }
-  
+
   .auth-card h1 {
     font-size: 20px;
+  }
+
+  .auth-button {
+    min-height: 48px;
   }
 }

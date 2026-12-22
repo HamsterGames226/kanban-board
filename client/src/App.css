@@ -1,5 +1,10 @@
 /* Global Styles - Discord-like Dark Theme */
 :root {
+  --navbar-height: 48px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
   --bg-primary: #1e1f22;
   --bg-secondary: #2b2d31;
   --bg-tertiary: #313338;
@@ -38,6 +43,14 @@
   margin: 0;
   padding: 0;
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+  background-color: var(--bg-primary);
 }
 
 body {
@@ -46,12 +59,16 @@ body {
   color: var(--text-normal);
   overflow: hidden;
   height: 100vh;
+  height: 100dvh;
+  overscroll-behavior-y: none;
 }
 
 #root {
   height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 /* Scrollbar styles */
@@ -123,20 +140,44 @@ a:hover {
 
 /* Media Queries */
 @media (max-width: 768px) {
-  body {
-    overflow-y: auto;
-    height: auto;
-    min-height: 100vh;
+  :root {
+    --navbar-height: 52px;
   }
-  
+
+  body,
   #root {
-    height: auto;
-    min-height: 100vh;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
   }
-  
-  button, 
-  .btn-primary, 
+
+  button,
+  .btn-primary,
   .btn-secondary {
-    min-height: 40px; /* Better touch target */
+    min-height: 40px;
+  }
+
+  /* Prevent iOS Safari auto-zoom when focusing inputs */
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="url"],
+  input[type="search"],
+  input[type="date"],
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+
+  /* Sleeker mobile scrollbars */
+  ::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+}
+
+@media (hover: none) {
+  button:active {
+    opacity: 0.85;
   }
 }

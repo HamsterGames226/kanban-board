@@ -24,12 +24,22 @@ function GraphView({ board, onCardClick, boardId, members, userRole, onUpdate })
   const containerRef = useRef(null);
 
   useEffect(() => {
-    if (containerRef.current) {
+    const el = containerRef.current;
+    if (!el) return;
+    const updateSize = () => {
       setDimensions({
-        width: containerRef.current.offsetWidth,
-        height: containerRef.current.offsetHeight
+        width: el.offsetWidth,
+        height: el.offsetHeight
       });
+    };
+    updateSize();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(updateSize);
+      ro.observe(el);
+      return () => ro.disconnect();
     }
+    window.addEventListener('resize', updateSize);
+    return () => window.removeEventListener('resize', updateSize);
   }, []);
 
   useEffect(() => {

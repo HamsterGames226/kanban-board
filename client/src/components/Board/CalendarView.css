@@ -255,41 +255,161 @@
   color: #23a559;
 }
 
+.cal-mobile-dots,
+.calendar-mobile-agenda {
+  display: none;
+}
+
 /* Media Queries */
 @media (max-width: 768px) {
   .calendar-view-container {
     margin: 8px;
-    height: calc(100vh - 120px);
+    border-radius: 12px;
+    height: calc(100% - 16px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
   }
 
   .calendar-header {
-    padding: 12px 16px;
+    padding: 12px 14px;
+    gap: 8px;
+    flex-shrink: 0;
   }
 
   .calendar-current-month {
     font-size: 16px;
   }
 
+  .cal-nav-btn {
+    min-width: 36px;
+    min-height: 36px;
+  }
+
+  .cal-nav-btn.today {
+    padding: 0 12px;
+    font-size: 12px;
+  }
+
   .calendar-grid {
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
+    flex: none;
+    overflow: hidden;
   }
 
   .calendar-day-names,
   .calendar-cells {
-    min-width: 700px; /* Ensure 7 columns are usable */
+    min-width: 0;
+    width: 100%;
+  }
+
+  .calendar-day-name {
+    padding: 8px 2px;
+    font-size: 10px;
+    letter-spacing: 0.4px;
   }
 
   .calendar-cell {
-    min-height: 100px;
+    min-height: 46px;
+    height: 46px;
+    align-items: center;
+    justify-content: flex-start;
+    padding-top: 6px;
+    cursor: pointer;
+  }
+
+  .calendar-cell.selected {
+    background: rgba(88, 101, 242, 0.22);
+    box-shadow: inset 0 0 0 1.5px var(--brand-500);
+  }
+
+  .calendar-cell.today .calendar-day-num {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    font-size: 12px;
   }
 
   .calendar-day-num {
-    padding: 6px 8px;
+    padding: 0;
+    font-size: 12px;
+    line-height: 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .calendar-cell-content {
+    display: none;
+  }
+
+  .cal-mobile-dots {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    margin-top: 4px;
+  }
+
+  .cal-mobile-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .calendar-mobile-agenda {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 140px;
+    background: #2b2d31;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .cal-agenda-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--header-primary);
+    text-transform: capitalize;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  }
+
+  .cal-agenda-count {
     font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--bg-tertiary);
+    color: var(--text-muted);
+  }
+
+  .cal-agenda-list {
+    padding: 10px 12px calc(16px + var(--safe-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .cal-agenda-empty {
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 13px;
+    padding: 20px 8px;
+  }
+
+  .cal-agenda-card {
+    padding: 10px 12px;
+    border-radius: 8px;
   }
 
   .cal-card-title {
+    font-size: 14px;
+  }
+
+  .cal-card-col-info {
     font-size: 11px;
   }
 }

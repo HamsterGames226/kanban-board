@@ -162,12 +162,30 @@
 /* Media Queries */
 @media (max-width: 768px) {
   .md-toolbar {
-    gap: 1px;
-    padding: 2px;
-  }
-  
-  .md-toolbar-btn {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 2px;
     padding: 6px;
-    font-size: 11px;
+  }
+
+  .md-toolbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .md-toolbar-btn {
+    flex-shrink: 0;
+    min-width: 34px;
+    min-height: 34px;
+    justify-content: center;
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+
+  .md-tab {
+    min-height: 38px;
+    padding: 8px 16px;
+    font-size: 13px;
   }
 }
